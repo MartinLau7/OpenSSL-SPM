@@ -12,7 +12,7 @@ URL="https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERS
 
 mkdir -p "${CACHE_DIR}"
 if [ ! -f "${TARBALL}" ]; then
-  echo "Downloading ${URL}"
+  echo "Downloading ${URL}" >&2
   if command -v curl >/dev/null 2>&1; then
     curl -fL --retry 3 "${URL}" -o "${TARBALL}"
   elif command -v wget >/dev/null 2>&1; then
