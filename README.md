@@ -25,7 +25,7 @@ Swift 6.2+（Linux/Windows 的 SE-0482 要求 Swift 6.2 及以上；Apple 平台
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/<your-org>/OpenSSL-SPM.git", from: "3.6.5000")
+    .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5000")
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [
@@ -53,7 +53,8 @@ scripts/build-linux.sh               Linux x86_64 / aarch64 静态库构建与�
 scripts/build-windows.ps1            Windows x64 / arm64 (MSVC) 静态库构建与合并
 scripts/merge_configuration.py       合并各平台 configuration.h（条件编译保护）
 scripts/package-artifactbundle.sh    由 Configure 生成的头文件与已暂存静态库打包 artifact bundle
-.github/workflows/build.yml          CI：构建四大平台静态库并打包校验
+scripts/verify-artifactbundle.py     校验四个变体的 ELF / COFF 目标架构
+.github/workflows/build.yml          CI：构建四大平台静态库、校验并回写预编译 bundle
 ```
 
 ## 从源码重建
@@ -96,11 +97,11 @@ make bundle
 swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
 ```
 
-CI 会自动完成 Linux + Windows 构建、打包与 `experimental-audit-binary-artifact` 符号审计；发布时把 `Artifacts/OpenSSL.artifactbundle.zip` 的 checksum 填入 `.binaryTarget(url:checksum:)` 即可切换到远程分发。当前仓库使用本地 `path` 以便离线开发与测试。
+CI 会自动完成 Linux + Windows 构建、打包、四变体架构校验与 `experimental-audit-binary-artifact` 符号审计，并将生成的预编译产物回写到 `Artifacts/OpenSSL.artifactbundle`（`[skip ci]` 避免递归触发）。发布时把 `Artifacts/OpenSSL.artifactbundle.zip` 的 checksum 填入 `.binaryTarget(url:checksum:)` 即可切换到远程分发。当前仓库使用本地 `path` 以便离线开发与测试。
 
 ## 已知限制
 
-- **Windows 系统库**：MSVC 版 OpenSSL 会引用 `advapi32 / crypt32 / ws2_32 / bcrypt / user32 / ntdll` 等 Windows 系统库。SE-0482 的 artifact bundle 清单目前不支持声明传递链接依赖，Windows 客户端如遇 `LNK2019` 需在目标 `linkerSettings` 中显式补充这些系统库。Linux 下以 glibc 2.35 (`ubuntu-22.04`) 构建，`dlopen`/`pthread` 已并入 libc，可通过 SwiftPM 符号审计。
+- **Windows 系统库**：CI 已在 `windows-2022`（MSVC + NASM 2.16.03）上构建并合并 x64 / arm64 静态库 `OpenSSL.lib`，四变体均已纳入 artifact bundle。MSVC 版 OpenSSL 会引用 `advapi32 / crypt32 / ws2_32 / bcrypt / user32 / ntdll` 等 Windows 系统库；SE-0482 的 artifact bundle 清单目前不支持声明传递链接依赖，Windows 客户端如遇 `LNK2019` 需在目标 `linkerSettings` 中显式补充这些系统库。Linux 下以 glibc 2.35 (`ubuntu-22.04`) 构建，`dlopen`/`pthread` 已并入 libc，可通过 SwiftPM 符号审计。
 - **上游 3.6 分支已 EOL**：OpenSSL 3.6 系列于 2026-11-01 停止支持；版本按需求固定为 3.6.5，生产环境建议评估迁移至 3.5.x LTS 或 4.x。
 - 同一 `OpenSSL` product 同时声明两个二进制目标；SwiftPM 在非匹配平台会打印 `ignoring 'OpenSSL' because the artifact bundle did not contain a matching variant` / XCFramework 无对应 slice 的提示，属预期行为，不影响构建。
 
