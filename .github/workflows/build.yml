@@ -31,9 +31,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: staging-linux
-          path: |
-            build/staging/linux/
-            build/staging/headers/
+          path: build/staging/linux/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-headers
+          path: build/staging/headers/
 
   windows:
     name: Windows (x64 + arm64)
@@ -82,17 +84,23 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: staging-linux
-          path: build/staging/
+          path: build/staging/linux/
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-headers
+          path: build/staging/headers/
       - uses: actions/download-artifact@v4
         with:
           name: staging-windows
-          path: build/staging/
-      - name: Package and verify
-        run: |
-          ./scripts/package-artifactbundle.sh --zip
-          python3 scripts/verify-artifactbundle.py
-          swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
-          swift package compute-checksum Artifacts/OpenSSL.artifactbundle.zip
+          path: build/staging/windows/
+      - name: Package artifact bundle
+        run: ./scripts/package-artifactbundle.sh --zip
+      - name: Verify variant architectures
+        run: python3 scripts/verify-artifactbundle.py
+      - name: Audit binary artifact
+        run: swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
+      - name: Print checksum
+        run: swift package compute-checksum Artifacts/OpenSSL.artifactbundle.zip
       - uses: actions/upload-artifact@v4
         with:
           name: OpenSSL.artifactbundle.zip

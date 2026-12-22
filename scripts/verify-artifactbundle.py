@@ -36,10 +36,18 @@ def detect_machine(data):
     if data[:4] == b"\x7fELF":
         return struct.unpack_from("<H", data, 18)[0]
     for name, body in archive_members(data):
+        if name.startswith("#1/"):
+            # BSD/MSVC long-name member: name length prefix, then the object itself.
+            try:
+                name_len = int(name[3:])
+            except ValueError:
+                continue
+            body = body[name_len:]
+        elif name in ("/", "//") or name.startswith("/SYM64/"):
+            # GNU symbol table or long-name table ("/<offset>" references are objects).
+            continue
         if body[:4] == b"\x7fELF":
             return struct.unpack_from("<H", body, 18)[0]
-        if name.startswith(("/", "//", "#1/")):
-            continue
         if len(body) >= 20:
             machine = struct.unpack_from("<H", body, 0)[0]
             if machine in COFF_MACHINES:
