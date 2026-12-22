@@ -13,7 +13,22 @@ URL="https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERS
 mkdir -p "${CACHE_DIR}"
 if [ ! -f "${TARBALL}" ]; then
   echo "Downloading ${URL}"
-  curl -fL --retry 3 "${URL}" -o "${TARBALL}"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fL --retry 3 "${URL}" -o "${TARBALL}"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "${TARBALL}" "${URL}"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 - "${URL}" "${TARBALL}" <<'PY'
+import sys, urllib.request
+url, out = sys.argv[1], sys.argv[2]
+with urllib.request.urlopen(url, timeout=120) as resp, open(out, "wb") as f:
+    while chunk := resp.read(1 << 20):
+        f.write(chunk)
+PY
+  else
+    echo "error: no downloader available (curl, wget or python3 required)" >&2
+    exit 1
+  fi
 fi
 
 if command -v sha256sum >/dev/null 2>&1; then

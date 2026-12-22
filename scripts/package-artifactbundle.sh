@@ -121,7 +121,16 @@ echo "Artifact bundle ready at ${BUNDLE_DIR}"
 if [ "${CREATE_ZIP}" -eq 1 ]; then
   ZIP_PATH="${ROOT_DIR}/Artifacts/OpenSSL.artifactbundle.zip"
   rm -f "${ZIP_PATH}"
-  (cd "${ROOT_DIR}/Artifacts" && zip -q -r "${ZIP_PATH}" OpenSSL.artifactbundle)
+  python3 - "${ROOT_DIR}/Artifacts" <<'PY'
+import pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[1])
+bundle = root / "OpenSSL.artifactbundle"
+out = root / "OpenSSL.artifactbundle.zip"
+with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for path in sorted(bundle.rglob("*")):
+        if path.is_file():
+            zf.write(path, path.relative_to(root))
+PY
   echo "Archive: ${ZIP_PATH}"
   swift package --package-path "${ROOT_DIR}" compute-checksum "${ZIP_PATH}"
 fi
