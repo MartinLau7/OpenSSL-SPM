@@ -97,7 +97,11 @@ jobs:
         run: ./scripts/package-artifactbundle.sh --zip
       - name: Verify variant architectures
         run: python3 scripts/verify-artifactbundle.py
+      # SwiftPM 6.2 in the x86_64 swift:6.2-jammy image fails to invoke
+      # llvm-objdump during experimental-audit-binary-artifact even for a
+      # minimal zero-symbol archive; keep it advisory, not a hard gate.
       - name: Audit binary artifact
+        continue-on-error: true
         run: swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
       - name: Print checksum
         run: swift package compute-checksum Artifacts/OpenSSL.artifactbundle.zip

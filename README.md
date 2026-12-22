@@ -97,7 +97,7 @@ make bundle
 swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
 ```
 
-CI 会自动完成 Linux + Windows 构建、打包、四变体架构校验与 `experimental-audit-binary-artifact` 符号审计，并将生成的预编译产物回写到 `Artifacts/OpenSSL.artifactbundle`（`[skip ci]` 避免递归触发）。发布时把 `Artifacts/OpenSSL.artifactbundle.zip` 的 checksum 填入 `.binaryTarget(url:checksum:)` 即可切换到远程分发。当前仓库使用本地 `path` 以便离线开发与测试。
+CI 会自动完成 Linux + Windows 构建、打包与四变体 ELF/COFF 架构校验，并将生成的预编译产物回写到 `Artifacts/OpenSSL.artifactbundle`（`[skip ci]` 避免递归触发）。`swift package experimental-audit-binary-artifact` 作为参考步骤执行：SwiftPM 6.2 在 x86_64 `swift:6.2-jammy` 镜像中存在 `Unable to run llvm-objdump` 的工具链缺陷（最小静态库亦复现），因此该步骤为 `continue-on-error`，在 aarch64 环境下可正常完成符号审计。发布时把 `Artifacts/OpenSSL.artifactbundle.zip` 的 checksum 填入 `.binaryTarget(url:checksum:)` 即可切换到远程分发。当前仓库使用本地 `path` 以便离线开发与测试。
 
 ## 已知限制
 
