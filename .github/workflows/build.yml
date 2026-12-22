@@ -114,14 +114,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config --unset-all http.https://github.com/.extraheader || true
-          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git add Artifacts/OpenSSL.artifactbundle
-          if ! git diff --cached --quiet; then
-            git commit -m "Update prebuilt SE-0482 artifact bundle [skip ci]"
-            git push origin HEAD:refs/heads/main
-          else
-            echo "Prebuilt artifact bundle unchanged."
-          fi
+          (
+            set -e
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git config --unset-all http.https://github.com/.extraheader || true
+            git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+            git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GITHUB_TOKEN"; }; f'
+            git add Artifacts/OpenSSL.artifactbundle
+            if ! git diff --cached --quiet; then
+              git commit -m "Update prebuilt SE-0482 artifact bundle [skip ci]"
+              git push origin HEAD:refs/heads/main
+            else
+              echo "Prebuilt artifact bundle unchanged."
+            fi
+          ) 2>/tmp/git-commit.err || {
+            echo "::error::$(tr '\n' ' ' < /tmp/git-commit.err)"
+            exit 1
+          }
