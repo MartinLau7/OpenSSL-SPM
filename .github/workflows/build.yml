@@ -37,11 +37,28 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: Install NASM
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $NasmDir = Join-Path $env:RUNNER_TEMP "nasm"
+          $Zip = Join-Path $env:RUNNER_TEMP "nasm.zip"
+          New-Item -ItemType Directory -Force -Path $NasmDir | Out-Null
+          Invoke-WebRequest -Uri "https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip" -OutFile $Zip
+          Expand-Archive -Path $Zip -DestinationPath $NasmDir -Force
+          $NasmExe = Get-ChildItem -Path $NasmDir -Filter nasm.exe -Recurse | Select-Object -First 1
+          if (-not $NasmExe) { throw "nasm.exe not found in extracted archive" }
+          Add-Content -Path $env:GITHUB_PATH -Value $NasmExe.DirectoryName
       - name: Verify toolchain prerequisites
         shell: pwsh
         run: |
-          perl --version
-          nasm -v
+          foreach ($cmd in @('perl', 'nasm')) {
+            $found = Get-Command $cmd -ErrorAction SilentlyContinue
+            if (-not $found) { Write-Host "::error::$cmd not found in PATH"; exit 1 }
+            Write-Host "$cmd => $($found.Source)"
+          }
+          & perl -e 'print "Perl $^V\n"'
+          & nasm -v
       - name: Build static libraries
         shell: pwsh
         run: |
@@ -70,44 +87,7 @@ jobs:
       - name: Package and verify
         run: |
           ./scripts/package-artifactbundle.sh --zip
-          python3 - <<'PY'
-          import json, pathlib, struct
-          root = pathlib.Path("Artifacts/OpenSSL.artifactbundle")
-          expected = {
-              "x86_64-unknown-linux-gnu": (0x3E, "ELF"),
-              "aarch64-unknown-linux-gnu": (0xB7, "ELF"),
-              "x86_64-unknown-windows-msvc": (0x8664, "COFF"),
-              "aarch64-unknown-windows-msvc": (0xAA64, "COFF"),
-          }
-          def coff_machine(data):
-              if not data.startswith(b"!<arch>\n"):
-                  return None
-              pos = 8
-              while pos + 60 <= len(data):
-                  hdr = data[pos:pos + 60]
-                  if hdr[58:60] != b"`\n":
-                      return None
-                  name = hdr[:16].decode("ascii", "replace").strip()
-                  size = int(hdr[48:58].decode("ascii").strip())
-                  body = data[pos + 60:pos + 60 + size]
-                  pos += 60 + size + (size % 2)
-                  if name.startswith(("/", "#1/")):
-                      continue
-                  if len(body) >= 2:
-                      return struct.unpack_from("<H", body, 0)[0]
-              return None
-          for variant in json.loads((root / "info.json").read_text())["artifacts"]["OpenSSL"]["variants"]:
-              triple = variant["supportedTriples"][0]
-              data = (root / variant["path"]).read_bytes()
-              if triple.endswith("-linux-gnu"):
-                  assert data[:4] == b"\x7fELF", f"{triple}: not ELF"
-                  machine = struct.unpack_from("<H", data, 18)[0]
-              else:
-                  machine = coff_machine(data)
-              want, kind = expected[triple]
-              assert machine == want, f"{triple}: {kind} machine {machine:#x}, expected {want:#x}"
-              print(f"OK {triple}: {kind} {machine:#x} ({len(data)} bytes)")
-          PY
+          python3 scripts/verify-artifactbundle.py
           swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
           swift package compute-checksum Artifacts/OpenSSL.artifactbundle.zip
       - uses: actions/upload-artifact@v4
