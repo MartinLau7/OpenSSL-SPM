@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.2",
+  "artifacts": {
+    "OpenSSL": {
+      "type": "staticLibrary",
+      "version": "3.6.5",
+      "variants": [
+        {
+          "path": "lib/linux-aarch64/libOpenSSL.a",
+          "supportedTriples": [
+            "aarch64-unknown-linux-gnu"
+          ],
+          "staticLibraryMetadata": {
+            "headerPaths": [
+              "include"
+            ],
+            "moduleMapPath": "include/module.modulemap"
+          }
+        },
+        {
+          "path": "lib/linux-x86_64/libOpenSSL.a",
+          "supportedTriples": [
+            "x86_64-unknown-linux-gnu"
+          ],
+          "staticLibraryMetadata": {
+            "headerPaths": [
+              "include"
+            ],
+            "moduleMapPath": "include/module.modulemap"
+          }
+        },
+        {
+          "path": "lib/windows-aarch64/OpenSSL.lib",
+          "supportedTriples": [
+            "aarch64-unknown-windows-msvc"
+          ],
+          "staticLibraryMetadata": {
+            "headerPaths": [
+              "include"
+            ],
+            "moduleMapPath": "include/module.modulemap"
+          }
+        },
+        {
+          "path": "lib/windows-x86_64/OpenSSL.lib",
+          "supportedTriples": [
+            "x86_64-unknown-windows-msvc"
+          ],
+          "staticLibraryMetadata": {
+            "headerPaths": [
+              "include"
+            ],
+            "moduleMapPath": "include/module.modulemap"
+          }
+        }
+      ]
+    }
+  }
+}

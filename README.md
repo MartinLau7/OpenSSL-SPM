@@ -1,0 +1,109 @@
+# OpenSSL 3.6.5 for Swift (Apple / Linux / Windows)
+
+基于上游 [krzyzanowskim/OpenSSL](https://github.com/krzyzanowskim/OpenSSL) 改造的 Swift Package Manager 分发包，统一使用 **OpenSSL 3.6.5**：
+
+| 平台 | 分发方式 | 二进制 |
+|---|---|---|
+| iOS / macOS / Catalyst / tvOS / visionOS / watchOS | 上游 `OpenSSL.xcframework` | `Frameworks/OpenSSL.xcframework` |
+| Linux (x86_64, aarch64) | [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle | `Artifacts/OpenSSL.artifactbundle` |
+| Windows (x64, arm64, MSVC) | SE-0482 `staticLibrary` artifact bundle | `Artifacts/OpenSSL.artifactbundle` |
+
+两个二进制目标暴露**同一个 C 模块 `OpenSSL`**，因此业务代码无需按平台区分：
+
+```swift
+import OpenSSL
+
+print(OPENSSL_VERSION_TEXT) // OpenSSL 3.6.5 29 Sep 2026
+let ctx = SSL_CTX_new(TLS_method())
+```
+
+C / Objective-C 目标同样可以 `#include <OpenSSL/ssl.h>`（与上游 Apple framework 的头文件布局一致，包含 `shim.h` 兼容层）。
+
+## 集成
+
+Swift 6.2+（Linux/Windows 的 SE-0482 要求 Swift 6.2 及以上；Apple 平台沿用上游的最低部署版本）。
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/<your-org>/OpenSSL-SPM.git", from: "3.6.5000")
+],
+targets: [
+    .target(name: "MyTarget", dependencies: [
+        .product(name: "OpenSSL", package: "OpenSSL-SPM")
+    ])
+]
+```
+
+本地验证示例：
+
+```bash
+swift build --disable-sandbox --package-path Integration-Examples/SwiftPM
+```
+
+## 目录结构
+
+```
+Frameworks/OpenSSL.xcframework       上游 3.6.5000 发布包（OpenSSL 3.6.5）
+Artifacts/OpenSSL.artifactbundle     SE-0482 产物（info.json + include + lib）
+config/, scripts/build.sh,
+scripts/create-frameworks.sh,
+Project.swift, support/, shim/       上游 Apple 构建体系（版本固定为 3.6.5）
+scripts/download-source.sh           下载并校验 openssl-3.6.5.tar.gz (SHA256)
+scripts/build-linux.sh               Linux x86_64 / aarch64 静态库构建与合并
+scripts/build-windows.ps1            Windows x64 / arm64 (MSVC) 静态库构建与合并
+scripts/merge_configuration.py       合并各平台 configuration.h（条件编译保护）
+scripts/package-artifactbundle.sh    由 Configure 生成的头文件与已暂存静态库打包 artifact bundle
+.github/workflows/build.yml          CI：构建四大平台静态库并打包校验
+```
+
+## 从源码重建
+
+### Apple
+
+沿用上游流程（需 macOS + Xcode + Tuist + Apple Distribution 签名身份）：
+
+```bash
+make SIGNING_IDENTITY="Apple Distribution: ..."   # project + build + frameworks
+```
+
+### Linux（x86_64 + aarch64）
+
+在 Linux 上直接运行，或在 macOS 通过 Swift 官方镜像构建：
+
+```bash
+make linux
+# 或：docker run --rm -v "$PWD:/work" -w /work swift:6.2-jammy ./scripts/build-linux.sh
+```
+
+产物写入 `build/staging/linux/<triple>/libOpenSSL.a`。脚本会把 `libcrypto.a` 与 `libssl.a` 合并为 SE-0482 要求的单个静态库，并校验源码包 SHA256。
+
+### Windows（x64 + arm64）
+
+在 Visual Studio Developer Prompt / GitHub Windows Runner 上运行（需 MSVC、Strawberry Perl、NASM）：
+
+```powershell
+.\scripts\build-windows.ps1 -Arch x64
+.\scripts\build-windows.ps1 -Arch arm64
+```
+
+产物写入 `build/staging/windows/<triple>/OpenSSL.lib`（通过 `lib.exe` 合并）。
+
+### 打包与校验
+
+```bash
+make bundle
+# 输出 Artifacts/OpenSSL.artifactbundle.zip 及 SHA256 checksum
+swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
+```
+
+CI 会自动完成 Linux + Windows 构建、打包与 `experimental-audit-binary-artifact` 符号审计；发布时把 `Artifacts/OpenSSL.artifactbundle.zip` 的 checksum 填入 `.binaryTarget(url:checksum:)` 即可切换到远程分发。当前仓库使用本地 `path` 以便离线开发与测试。
+
+## 已知限制
+
+- **Windows 系统库**：MSVC 版 OpenSSL 会引用 `advapi32 / crypt32 / ws2_32 / bcrypt / user32 / ntdll` 等 Windows 系统库。SE-0482 的 artifact bundle 清单目前不支持声明传递链接依赖，Windows 客户端如遇 `LNK2019` 需在目标 `linkerSettings` 中显式补充这些系统库。Linux 下以 glibc 2.35 (`ubuntu-22.04`) 构建，`dlopen`/`pthread` 已并入 libc，可通过 SwiftPM 符号审计。
+- **上游 3.6 分支已 EOL**：OpenSSL 3.6 系列于 2026-11-01 停止支持；版本按需求固定为 3.6.5，生产环境建议评估迁移至 3.5.x LTS 或 4.x。
+- 同一 `OpenSSL` product 同时声明两个二进制目标；SwiftPM 在非匹配平台会打印 `ignoring 'OpenSSL' because the artifact bundle did not contain a matching variant` / XCFramework 无对应 slice 的提示，属预期行为，不影响构建。
+
+## 许可
+
+OpenSSL 与上游打包脚本的许可见 [LICENSE.txt](LICENSE.txt)。
