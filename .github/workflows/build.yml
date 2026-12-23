@@ -122,6 +122,16 @@ jobs:
           }
           Write-Host "Found Swift toolchain: $($SwiftExe.FullName)"
           Add-Content -Path $env:GITHUB_PATH -Value $SwiftExe.DirectoryName
+          $Diag = @()
+          $Diag += "INSTALLER_EXIT=$($Proc.ExitCode)"
+          $Diag += "SWIFT_EXE=$($SwiftExe.FullName)"
+          $Diag += "DIR_DLLS=" + ((Get-ChildItem -Path $SwiftExe.DirectoryName -Filter *.dll -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ',')
+          $Ver = & $SwiftExe.FullName --version 2>&1 | Out-String
+          $Diag += "SWIFT_VERSION_EXIT=$LASTEXITCODE"
+          $Diag += "SWIFT_VERSION=$Ver"
+          if (Test-Path $Log) { $Diag += "INSTALL_LOG_TAIL=" + ((Get-Content $Log -Tail 15) -join ' | ') }
+          $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Diag -join "`n"))
+          Write-Host "::notice::Windows Swift toolchain diagnostic B64: $B64"
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
