@@ -136,14 +136,16 @@ jobs:
           swift --version 2>&1 | Tee-Object -FilePath $BuildLog
           swift build -v --package-path Integration-Examples/SwiftPM 2>&1 | Tee-Object -FilePath $BuildLog -Append
           if ($LASTEXITCODE -ne 0) {
-            $Tail = ((Get-Content $BuildLog -Tail 30) -join ' | ') -replace '%', '%25' -replace '\r?\n', '%0A'
-            Write-Host "::error::swift build failed ($LASTEXITCODE). Log: $Tail"
+            $Tail = (Get-Content $BuildLog -Tail 40) -join "`n"
+            $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Tail))
+            Write-Host "::error::swift build failed ($LASTEXITCODE). B64: $B64"
             exit $LASTEXITCODE
           }
           Integration-Examples/SwiftPM/.build/debug/Example.exe 2>&1 | Tee-Object -FilePath $BuildLog -Append
           if ($LASTEXITCODE -ne 0) {
-            $Tail = ((Get-Content $BuildLog -Tail 20) -join ' | ') -replace '%', '%25'
-            Write-Host "::error::Example.exe failed ($LASTEXITCODE). Log: $Tail"
+            $Tail = (Get-Content $BuildLog -Tail 20) -join "`n"
+            $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Tail))
+            Write-Host "::error::Example.exe failed ($LASTEXITCODE). B64: $B64"
             exit $LASTEXITCODE
           }
 
