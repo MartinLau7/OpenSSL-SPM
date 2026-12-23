@@ -9,7 +9,7 @@
 - **全平台統一版本** — 各平台皆為 OpenSSL 3.6.5，對外暴露同一個 C 模組 `OpenSSL`。
 - **Apple** — 上游 `OpenSSL.xcframework`，支援 iOS、macOS、Catalyst、tvOS、visionOS、watchOS。
 - **Linux 與 Windows** — 採用 [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle，支援 Linux（x86_64、aarch64）與 Windows（x64、arm64，MSVC）。
-- **單一匯入方式** — 所有平台 Swift 皆使用 `import OpenSSL`；原始碼建置與 Linux / Windows 的 C / Objective-C 標頭統一使用小寫 `#include <openssl/...>`（含 `shim.h` 相容層）。上游預先建置的 Apple XCFramework 仍維持 `<OpenSSL/...>`。
+- **單一匯入方式** — 所有平台 Swift 皆使用 `import OpenSSL`；Apple、Linux 與 Windows 的 C / Objective-C 標頭統一使用小寫 `#include <openssl/...>`（含 `shim.h` 相容層），不受檔案系統大小寫敏感度影響。
 - **自動連結系統庫** — Windows 所需的系統庫由套件自動連結，使用端無須額外設定 linker flags。
 
 ## 環境需求
@@ -59,15 +59,13 @@ print(OPENSSL_VERSION_TEXT) // OpenSSL 3.6.5 29 Sep 2026
 let ctx = SSL_CTX_new(TLS_method())
 ```
 
-C / Objective-C 目標在原始碼建置與 Linux / Windows 使用小寫標頭路徑；上游預先建置的 Apple XCFramework 維持 framework 風格的 `<OpenSSL/...>`（Swift 的 `import OpenSSL` 不變）：
+C / Objective-C 目標在所有平台皆使用相同的標準小寫標頭路徑：
 
 ```c
-// 原始碼建置 / Linux / Windows
 #include <openssl/ssl.h>
-
-// 上游預先建置的 Apple XCFramework
-#include <OpenSSL/ssl.h>
 ```
+
+Apple 端保留未修改的上游 `OpenSSL.xcframework`，並由套件的 `OpenSSLCHeaders` 目標提供 `-I` 標頭搜尋路徑（含小寫 `openssl/` 標頭），因此不依賴 macOS 不區分大小寫的檔案系統比對。若直接將 `OpenSSL.xcframework.zip` 作為獨立 `.binaryTarget(url:checksum:)` 引入，則須改用其 framework 風格的 `<OpenSSL/ssl.h>`。
 
 建置並執行內附的整合範例：
 
@@ -108,7 +106,7 @@ CI 會將歸檔發布至正式 GitHub Release [`3.6.5000`](https://github.com/Ma
 )
 ```
 
-Apple 宿主請改用同一 Release 下的 `OpenSSL.xcframework.zip`（checksum 與上游相同）。本儲存庫自身的 `Package.swift` 仍使用本地 `path` 目標，方便離線開發與測試。bundle 以固定時間戳封裝，內容不變時 checksum 保持穩定；若靜態庫重新編譯，Release 與 `checksums.txt` 會一併更新。
+Apple 宿主請改用同一 Release 下的 `OpenSSL.xcframework.zip`（checksum 與上游相同；單獨引入時標頭為 `<OpenSSL/...>`，透過本套件依賴則另提供小寫 `<openssl/...>`）。本儲存庫自身的 `Package.swift` 仍使用本地 `path` 目標，方便離線開發與測試。bundle 以固定時間戳封裝，內容不變時 checksum 保持穩定；若靜態庫重新編譯，Release 與 `checksums.txt` 會一併更新。
 
 ## 注意事項與已知限制
 
@@ -166,6 +164,7 @@ CI 會建置 Linux 與 Windows、封裝 artifact bundle、驗證四個 ELF/COFF 
 ```
 Frameworks/OpenSSL.xcframework       上游 3.6.5000 發行包（OpenSSL 3.6.5）
 Artifacts/OpenSSL.artifactbundle     SE-0482 產物（info.json + headers + libraries）
+Sources/OpenSSLCHeaders              Apple -I 標頭樹（小寫 openssl/ 引入路徑）
 config/, scripts/build.sh,
 scripts/create-frameworks.sh,
 Project.swift, support/, shim/       上游 Apple 建置體系（版本固定為 3.6.5）
@@ -175,6 +174,7 @@ scripts/build-windows.ps1            建置並合併 Windows x64 / arm64 (MSVC) 
 scripts/merge_configuration.py       以條件編譯保護合併各平台 configuration.h
 scripts/package-artifactbundle.sh    封裝 Configure 生成的標頭檔與已暫存靜態庫
 scripts/package-release-assets.sh    校驗並複用上游 XCFramework zip，生成 checksums.txt
+scripts/generate-apple-headers.py    由 XCFramework 生成 Sources/OpenSSLCHeaders/include/openssl
 scripts/verify-artifactbundle.py     驗證四個變體的 ELF / COFF 架構
 .github/workflows/build.yml          CI：建置、驗證、回寫預先建置 bundle 並發布 Release
 ```

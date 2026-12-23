@@ -5,15 +5,16 @@ import PackageDescription
 // - Apple: upstream OpenSSL.xcframework (static libcrypto/libssl wrapped in a framework).
 // - Linux / Windows: SE-0482 staticLibrary artifact bundle (SwiftPM 6.3+).
 // Both binary targets expose the same `OpenSSL` C module, so Swift clients
-// use `import OpenSSL` everywhere. C / Objective-C sources and the source
-// build scripts use the canonical lowercase `#include <openssl/...>` path;
-// the prebuilt upstream Apple XCFramework still exposes `<OpenSSL/...>`.
+// use `import OpenSSL` everywhere. C / Objective-C sources use the canonical
+// lowercase `#include <openssl/...>` path on all platforms: Linux / Windows get
+// it from the artifact bundle's headers, while Apple gets a `-I` header search
+// path from OpenSSLCHeaders (the upstream XCFramework itself stays unchanged).
 //
 // The manifest is compiled for the host platform: declaring the Apple-only
 // XCFramework on Windows would fail SwiftPM 6.3+ with "no library for this
 // platform was found", and on Linux would emit an unnecessary warning.
 #if canImport(Darwin)
-let appleProductTargets = ["OpenSSLApple"]
+let appleProductTargets = ["OpenSSLApple", "OpenSSLCHeaders"]
 #else
 let appleProductTargets: [String] = []
 #endif
@@ -63,6 +64,10 @@ let package = Package(
                 path: "Frameworks/OpenSSL.xcframework"
             )
         )
+        // Apple frameworks resolve `<openssl/...>` as framework "openssl" under
+        // -fmodules, so a plain -I header tree is needed for case-sensitive
+        // filesystems and consistent cross-platform C includes.
+        result.append(.target(name: "OpenSSLCHeaders"))
         #endif
         return result
     }()

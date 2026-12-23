@@ -1,0 +1,6 @@
+module OpenSSLCHeaders {
+    umbrella header "openssl/OpenSSL.h"
+    export *
+
+    module * { export * }
+}

@@ -9,7 +9,7 @@ A Swift Package Manager distribution of [krzyzanowskim/OpenSSL](https://github.c
 - **One version across platforms** — OpenSSL 3.6.5 everywhere, exposed as the same C module `OpenSSL`.
 - **Apple** — upstream `OpenSSL.xcframework` for iOS, macOS, Catalyst, tvOS, visionOS, and watchOS.
 - **Linux & Windows** — [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle for Linux (x86_64, aarch64) and Windows (x64, arm64, MSVC).
-- **Single import** — `import OpenSSL` in Swift on every platform; C / Objective-C headers use the canonical lowercase `#include <openssl/...>` in source builds and on Linux / Windows (including the `shim.h` compatibility layer). The prebuilt upstream Apple XCFramework still exposes `<OpenSSL/...>`.
+- **Single import** — `import OpenSSL` in Swift on every platform; C / Objective-C uses the canonical lowercase `#include <openssl/...>` on Apple, Linux, and Windows (including the `shim.h` compatibility layer), independent of filesystem case sensitivity.
 - **Automatic system linking** — Windows system libraries are linked by the package; no client-side linker flags required.
 
 ## Requirements
@@ -59,15 +59,13 @@ print(OPENSSL_VERSION_TEXT) // OpenSSL 3.6.5 29 Sep 2026
 let ctx = SSL_CTX_new(TLS_method())
 ```
 
-C and Objective-C targets use the lowercase path in source builds and on Linux / Windows. The prebuilt upstream Apple XCFramework keeps its framework-style `<OpenSSL/...>` path (Swift's `import OpenSSL` is unchanged):
+C and Objective-C targets use the same canonical lowercase include on every platform:
 
 ```c
-// Source builds / Linux / Windows
 #include <openssl/ssl.h>
-
-// Prebuilt upstream Apple XCFramework
-#include <OpenSSL/ssl.h>
 ```
+
+On Apple, the upstream `OpenSSL.xcframework` is unchanged; the package's `OpenSSLCHeaders` target supplies a `-I` header search path with lowercase `openssl/` headers so includes do not depend on macOS case-insensitive filesystem matching. If you depend on `OpenSSL.xcframework.zip` directly as a standalone `.binaryTarget(url:checksum:)`, use its framework-style `<OpenSSL/ssl.h>` instead.
 
 Build and run the bundled integration example:
 
@@ -108,7 +106,7 @@ Downstream projects can also declare a remote binary target directly (take the c
 )
 ```
 
-For an Apple host, use `OpenSSL.xcframework.zip` from the same Release instead (checksum identical to upstream). This repository's own `Package.swift` uses local `path` targets for offline development and testing. Bundles are archived with fixed timestamps so unchanged content produces a stable checksum; if a static library is rebuilt, the Release and `checksums.txt` are updated together.
+For an Apple host, use `OpenSSL.xcframework.zip` from the same Release instead (checksum identical to upstream; standalone use exposes `<OpenSSL/...>` headers, while depending on this package also provides lowercase `<openssl/...>`). This repository's own `Package.swift` uses local `path` targets for offline development and testing. Bundles are archived with fixed timestamps so unchanged content produces a stable checksum; if a static library is rebuilt, the Release and `checksums.txt` are updated together.
 
 ## Notes & Limitations
 
@@ -166,6 +164,7 @@ CI builds Linux and Windows, packages the artifact bundle, verifies all four ELF
 ```
 Frameworks/OpenSSL.xcframework       Upstream 3.6.5000 release (OpenSSL 3.6.5)
 Artifacts/OpenSSL.artifactbundle     SE-0482 artifacts (info.json + headers + libraries)
+Sources/OpenSSLCHeaders              Apple -I header tree with lowercase openssl/ includes
 config/, scripts/build.sh,
 scripts/create-frameworks.sh,
 Project.swift, support/, shim/       Upstream Apple build system (fixed to 3.6.5)
@@ -175,6 +174,7 @@ scripts/build-windows.ps1            Builds and merges Windows x64 / arm64 (MSVC
 scripts/merge_configuration.py       Merges platform configuration.h with conditional compilation guards
 scripts/package-artifactbundle.sh    Packages Configure-generated headers and staged static libraries
 scripts/package-release-assets.sh    Verifies and reuses the upstream XCFramework zip; generates checksums.txt
+scripts/generate-apple-headers.py    Derives Sources/OpenSSLCHeaders/include/openssl from the XCFramework
 scripts/verify-artifactbundle.py     Verifies ELF / COFF architectures for all four variants
 .github/workflows/build.yml          CI: builds, verifies, commits prebuilt bundle, publishes Release
 ```
