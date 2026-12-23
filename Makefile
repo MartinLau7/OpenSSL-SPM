@@ -73,7 +73,7 @@ debug-signing:
 # Linux: build x86_64 + aarch64 static libraries (Docker on macOS, native on Linux).
 linux:
 ifeq ($(shell uname -s),Darwin)
-	docker run --rm -v "$(CWD):/work" -w /work swift:6.2-jammy ./scripts/build-linux.sh
+	docker run --rm -v "$(CWD):/work" -w /work swift:6.3-jammy ./scripts/build-linux.sh
 else
 	$(CWD)/scripts/build-linux.sh
 endif
@@ -92,16 +92,21 @@ verify:
 	swift build --disable-sandbox --package-path "$(CWD)/Integration-Examples/SwiftPM"
 
 release:
-	@echo "Creating release $(MARKETING_VERSION)..."
-	@if [ ! -f "Frameworks/OpenSSL.xcframework.zip" ]; then \
-		echo "Error: Frameworks/OpenSSL.xcframework.zip not found."; \
-		exit 1; \
+	@echo "Creating/updating release $(MARKETING_VERSION)..."
+	$(CWD)/scripts/package-release-assets.sh
+	@if gh release view "$(MARKETING_VERSION)" >/dev/null 2>&1; then \
+		gh release upload "$(MARKETING_VERSION)" --clobber \
+			"Artifacts/OpenSSL.xcframework.zip#OpenSSL.xcframework.zip" \
+			"Artifacts/OpenSSL.artifactbundle.zip#OpenSSL.artifactbundle.zip" \
+			"Artifacts/release/checksums.txt#checksums.txt"; \
+	else \
+		gh release create "$(MARKETING_VERSION)" \
+			--title "OpenSSL $(MARKETING_VERSION)" \
+			--notes "OpenSSL $(OPENSSL_VERSION) for Apple, Linux and Windows (see checksums.txt)" \
+			"Artifacts/OpenSSL.xcframework.zip#OpenSSL.xcframework.zip" \
+			"Artifacts/OpenSSL.artifactbundle.zip#OpenSSL.artifactbundle.zip" \
+			"Artifacts/release/checksums.txt#checksums.txt"; \
 	fi
-	gh release create "$(MARKETING_VERSION)" \
-		--title "OpenSSL $(MARKETING_VERSION)" \
-		--notes "OpenSSL $(OPENSSL_VERSION) for Apple, Linux and Windows" \
-		"Frameworks/OpenSSL.xcframework.zip#OpenSSL.xcframework.zip" \
-		"Artifacts/OpenSSL.artifactbundle.zip#OpenSSL.artifactbundle.zip"
 
 clean:
 	rm -rf "$(CWD)/build"

@@ -121,15 +121,19 @@ echo "Artifact bundle ready at ${BUNDLE_DIR}"
 if [ "${CREATE_ZIP}" -eq 1 ]; then
   ZIP_PATH="${ROOT_DIR}/Artifacts/OpenSSL.artifactbundle.zip"
   rm -f "${ZIP_PATH}"
+  # Deterministic archive: fixed entry timestamps/modes and sorted paths keep
+  # swift package compute-checksum stable when the bundle contents are unchanged.
   python3 - "${ROOT_DIR}/Artifacts" <<'PY'
 import pathlib, sys, zipfile
 root = pathlib.Path(sys.argv[1])
 bundle = root / "OpenSSL.artifactbundle"
 out = root / "OpenSSL.artifactbundle.zip"
 with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-    for path in sorted(bundle.rglob("*")):
-        if path.is_file():
-            zf.write(path, path.relative_to(root))
+    for path in sorted(p for p in bundle.rglob("*") if p.is_file()):
+        info = zipfile.ZipInfo(path.relative_to(root).as_posix(), (1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        zf.writestr(info, path.read_bytes())
 PY
   echo "Archive: ${ZIP_PATH}"
   swift package --package-path "${ROOT_DIR}" compute-checksum "${ZIP_PATH}"

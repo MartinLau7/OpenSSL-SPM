@@ -18,7 +18,7 @@ jobs:
   linux:
     name: Linux (x86_64 + aarch64)
     runs-on: ubuntu-22.04
-    container: swift:6.2-jammy
+    container: swift:6.3-jammy
     steps:
       - uses: actions/checkout@v4
       - name: Install cross toolchain
@@ -176,7 +176,7 @@ jobs:
     name: Assemble SE-0482 artifact bundle
     needs: [linux, windows]
     runs-on: ubuntu-22.04
-    container: swift:6.2-jammy
+    container: swift:6.3-jammy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -195,11 +195,7 @@ jobs:
         run: ./scripts/package-artifactbundle.sh --zip
       - name: Verify variant architectures
         run: python3 scripts/verify-artifactbundle.py
-      # SwiftPM 6.2 in the x86_64 swift:6.2-jammy image fails to invoke
-      # llvm-objdump during experimental-audit-binary-artifact even for a
-      # minimal zero-symbol archive; keep it advisory, not a hard gate.
       - name: Audit binary artifact
-        continue-on-error: true
         run: swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
       - name: Print checksum
         run: swift package compute-checksum Artifacts/OpenSSL.artifactbundle.zip
@@ -207,6 +203,16 @@ jobs:
         with:
           name: OpenSSL.artifactbundle.zip
           path: Artifacts/OpenSSL.artifactbundle.zip
+      - name: Package release assets
+        run: ./scripts/package-release-assets.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            Artifacts/OpenSSL.artifactbundle.zip
+            Artifacts/OpenSSL.xcframework.zip
+            Artifacts/release/checksums.txt
+          if-no-files-found: error
       - name: Commit prebuilt artifact bundle
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -231,3 +237,88 @@ jobs:
             echo "::error::$(tr '\n' ' ' < /tmp/git-commit.err)"
             exit 1
           }
+
+  release:
+    name: Publish GitHub Release
+    needs: [package]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets
+      - name: Prepare release metadata
+        id: meta
+        shell: bash
+        env:
+          OPENSSL_VERSION: ${{ env.OPENSSL_VERSION }}
+        run: |
+          set -euo pipefail
+          BUNDLE_SUM="$(awk '$1 == "OpenSSL.artifactbundle.zip" { print $2 }' release-assets/checksums.txt)"
+          XCFRAMEWORK_SUM="$(awk '$1 == "OpenSSL.xcframework.zip" { print $2 }' release-assets/checksums.txt)"
+          if [ -z "$BUNDLE_SUM" ] || [ -z "$XCFRAMEWORK_SUM" ]; then
+            echo "::error::missing checksums in release-assets/checksums.txt"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [[ "$GITHUB_REF_NAME" == 3.6.5000* ]]; then
+            TAG_NAME="$GITHUB_REF_NAME"
+            PRERELEASE="false"
+            MAKE_LATEST="true"
+          else
+            TAG_NAME="prebuilt-${OPENSSL_VERSION}"
+            PRERELEASE="true"
+            MAKE_LATEST="false"
+          fi
+          {
+            echo "tag_name=$TAG_NAME"
+            echo "prerelease=$PRERELEASE"
+            echo "make_latest=$MAKE_LATEST"
+          } >> "$GITHUB_OUTPUT"
+          python3 - release-notes.md "$GITHUB_REPOSITORY" "$TAG_NAME" "$BUNDLE_SUM" "$XCFRAMEWORK_SUM" <<'PY'
+          import sys
+          out, repo, tag, bundle_sum, xc_sum = sys.argv[1:]
+          url = f"https://github.com/{repo}/releases/download/{tag}"
+          text = f"""## OpenSSL 3.6.5 prebuilt binaries
+
+          Automatically built and published by GitHub Actions. Checksums are generated with `swift package compute-checksum` and attached as `checksums.txt`.
+
+          ### Linux / Windows (SE-0482 staticLibrary artifact bundle)
+
+          ```swift
+          .binaryTarget(
+              name: "OpenSSLCrossPlatform",
+              url: "{url}/OpenSSL.artifactbundle.zip",
+              checksum: "{bundle_sum}"
+          )
+          ```
+
+          ### Apple (XCFramework)
+
+          ```swift
+          .binaryTarget(
+              name: "OpenSSLApple",
+              url: "{url}/OpenSSL.xcframework.zip",
+              checksum: "{xc_sum}"
+          )
+          ```
+          """
+          with open(out, "w", encoding="utf-8") as f:
+              f.write(text)
+          PY
+          cat release-notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: OpenSSL 3.6.5 (${{ steps.meta.outputs.tag_name }})
+          body_path: release-notes.md
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          make_latest: ${{ steps.meta.outputs.make_latest }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/OpenSSL.artifactbundle.zip
+            release-assets/OpenSSL.xcframework.zip
+            release-assets/checksums.txt
