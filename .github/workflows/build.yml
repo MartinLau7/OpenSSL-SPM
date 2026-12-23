@@ -130,6 +130,15 @@ jobs:
           $Diag += "SWIFT_VERSION_EXIT=$LASTEXITCODE"
           $Diag += "SWIFT_VERSION=$Ver"
           if (Test-Path $Log) { $Diag += "INSTALL_LOG_TAIL=" + ((Get-Content $Log -Tail 15) -join ' | ') }
+          $Diag += "MACHINE_PATH=" + [Environment]::GetEnvironmentVariable('Path','Machine')
+          $Diag += "USER_PATH=" + [Environment]::GetEnvironmentVariable('Path','User')
+          $RuntimeRoots = @((Join-Path $env:LOCALAPPDATA 'Programs\Swift'), 'C:\Library')
+          foreach ($Root in $RuntimeRoots) {
+            if (Test-Path $Root) {
+              $Found = Get-ChildItem -Path $Root -Filter libswiftCore.dll -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3 -ExpandProperty FullName
+              $Diag += "LIBSWIFTCORE_IN_$Root=" + ($Found -join ' | ')
+            }
+          }
           $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Diag -join "`n"))
           Write-Host "::notice::Windows Swift toolchain diagnostic B64: $B64"
       - uses: ilammy/msvc-dev-cmd@v1
