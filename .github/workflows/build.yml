@@ -131,6 +131,18 @@ jobs:
             Write-Host "Adding to PATH: $Entry"
             Add-Content -Path $env:GITHUB_PATH -Value $Entry.TrimEnd('\')
           }
+          # Same for SDKROOT / other Swift environment variables written by the
+          # installer to the user or machine environment.
+          $InstallerSdk = [Environment]::GetEnvironmentVariable('SDKROOT','User')
+          if (-not $InstallerSdk) { $InstallerSdk = [Environment]::GetEnvironmentVariable('SDKROOT','Machine') }
+          if (-not $InstallerSdk) {
+            $SdkDir = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\Swift\Platforms') -Filter Windows.sdk -Recurse -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($SdkDir) { $InstallerSdk = $SdkDir.FullName }
+          }
+          if ($InstallerSdk) {
+            Write-Host "Setting SDKROOT=$InstallerSdk"
+            Add-Content -Path $env:GITHUB_ENV -Value "SDKROOT=$InstallerSdk"
+          }
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
