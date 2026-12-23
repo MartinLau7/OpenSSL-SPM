@@ -157,7 +157,7 @@ jobs:
           swift --version 2>&1 | Tee-Object -FilePath $BuildLog
           swift build -v --package-path Integration-Examples/SwiftPM 2>&1 | Tee-Object -FilePath $BuildLog -Append
           if ($LASTEXITCODE -ne 0) {
-            $Lines = @(Get-Content $BuildLog | Where-Object { $_ -match '^error:|lld-link:|LNK[0-9]+' } | Select-Object -First 3)
+            $Lines = @(Get-Content $BuildLog | Where-Object { $_ -match 'fatal error C|error C[0-9]+|error:|lld-link:|LNK[0-9]+|Cannot open include' } | Select-Object -First 6)
             if (-not $Lines) { $Lines = @(Get-Content $BuildLog -Tail 3) }
             $Compact = (($Lines | ForEach-Object { $_.Substring(0, [Math]::Min($_.Length, 200)) }) -join "`n")
             $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Compact))
@@ -229,6 +229,7 @@ jobs:
             git add Artifacts/OpenSSL.artifactbundle
             if ! git diff --cached --quiet; then
               git commit -m "Update prebuilt SE-0482 artifact bundle [skip ci]"
+              git pull --rebase origin main
               git push origin HEAD:refs/heads/main
             else
               echo "Prebuilt artifact bundle unchanged."
