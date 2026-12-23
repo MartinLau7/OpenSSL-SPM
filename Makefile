@@ -98,14 +98,14 @@ release:
 		gh release upload "$(MARKETING_VERSION)" --clobber \
 			"Artifacts/OpenSSL.xcframework.zip#OpenSSL.xcframework.zip" \
 			"Artifacts/OpenSSL.artifactbundle.zip#OpenSSL.artifactbundle.zip" \
-			"Artifacts/release/checksums.txt#checksums.txt"; \
+			"Artifacts/checksums.txt#checksums.txt"; \
 	else \
 		gh release create "$(MARKETING_VERSION)" \
 			--title "OpenSSL $(MARKETING_VERSION)" \
 			--notes "OpenSSL $(OPENSSL_VERSION) for Apple, Linux and Windows (see checksums.txt)" \
 			"Artifacts/OpenSSL.xcframework.zip#OpenSSL.xcframework.zip" \
 			"Artifacts/OpenSSL.artifactbundle.zip#OpenSSL.artifactbundle.zip" \
-			"Artifacts/release/checksums.txt#checksums.txt"; \
+			"Artifacts/checksums.txt#checksums.txt"; \
 	fi
 
 clean:

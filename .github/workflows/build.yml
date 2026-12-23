@@ -211,7 +211,7 @@ jobs:
           path: |
             Artifacts/OpenSSL.artifactbundle.zip
             Artifacts/OpenSSL.xcframework.zip
-            Artifacts/release/checksums.txt
+            Artifacts/checksums.txt
           if-no-files-found: error
       - name: Commit prebuilt artifact bundle
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

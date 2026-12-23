@@ -2,7 +2,7 @@
 # Create deterministic GitHub Release archives and a SwiftPM checksum manifest:
 #   - Artifacts/OpenSSL.artifactbundle.zip  (Linux / Windows, SE-0482 staticLibrary)
 #   - Artifacts/OpenSSL.xcframework.zip     (Apple, upstream XCFramework)
-#   - Artifacts/release/checksums.txt       (swift package compute-checksum output)
+#   - Artifacts/checksums.txt               (swift package compute-checksum output)
 # Run scripts/package-artifactbundle.sh --zip first.
 set -euo pipefail
 
@@ -11,8 +11,7 @@ ARTIFACTS_DIR="${ROOT_DIR}/Artifacts"
 BUNDLE_ZIP="${ARTIFACTS_DIR}/OpenSSL.artifactbundle.zip"
 XCFRAMEWORK_DIR="${ROOT_DIR}/Frameworks/OpenSSL.xcframework"
 XCFRAMEWORK_ZIP="${ARTIFACTS_DIR}/OpenSSL.xcframework.zip"
-RELEASE_DIR="${ARTIFACTS_DIR}/release"
-CHECKSUMS="${RELEASE_DIR}/checksums.txt"
+CHECKSUMS="${ARTIFACTS_DIR}/checksums.txt"
 
 if [ ! -f "${BUNDLE_ZIP}" ]; then
   echo "error: ${BUNDLE_ZIP} not found; run scripts/package-artifactbundle.sh --zip first" >&2
@@ -60,7 +59,6 @@ with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.writestr(info, path.read_bytes())
 PY
 
-mkdir -p "${RELEASE_DIR}"
 BUNDLE_CHECKSUM="$(swift package --package-path "${ROOT_DIR}" compute-checksum "${BUNDLE_ZIP}" | tail -n 1 | tr -d '\r')"
 XCFRAMEWORK_CHECKSUM="$(swift package --package-path "${ROOT_DIR}" compute-checksum "${XCFRAMEWORK_ZIP}" | tail -n 1 | tr -d '\r')"
 

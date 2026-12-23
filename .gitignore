@@ -35,6 +35,6 @@ Integration-Examples/Carthage/Cartfile.resolved
 Frameworks/OpenSSL.xcframework.zip
 Artifacts/OpenSSL.artifactbundle.zip
 Artifacts/OpenSSL.xcframework.zip
-Artifacts/release/
+Artifacts/checksums.txt
 *.tar.gz
 *.tar.gz.sha256
