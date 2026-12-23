@@ -44,7 +44,6 @@ let package = Package(
                 .linkedLibrary("advapi32", .when(platforms: [.windows])),
                 .linkedLibrary("crypt32", .when(platforms: [.windows])),
                 .linkedLibrary("gdi32", .when(platforms: [.windows])),
-                .linkedLibrary("ntdll", .when(platforms: [.windows])),
                 .linkedLibrary("user32", .when(platforms: [.windows])),
                 .linkedLibrary("ws2_32", .when(platforms: [.windows]))
             ]

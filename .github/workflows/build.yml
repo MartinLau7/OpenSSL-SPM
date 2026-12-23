@@ -88,18 +88,32 @@ jobs:
       - name: Install Swift 6.2 toolchain
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           $Installer = Join-Path $env:RUNNER_TEMP "swift-6.2-RELEASE-windows10.exe"
           $Log = Join-Path $env:RUNNER_TEMP "swift-install.log"
-          Invoke-WebRequest -Uri "https://download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe" -OutFile $Installer
-          $Proc = Start-Process -FilePath $Installer -ArgumentList "/quiet","/norestart","/log",$Log -Wait -PassThru
+          $Url = "https://download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe"
+          Write-Host "Downloading Swift 6.2 installer from $Url"
+          $Sw = [Diagnostics.Stopwatch]::StartNew()
+          try {
+            Invoke-WebRequest -Uri $Url -OutFile $Installer
+          } catch {
+            Write-Host "::error::Swift installer download failed: $($_.Exception.Message)"
+            throw
+          }
+          Write-Host ("Downloaded {0:N0} bytes in {1:N1}s" -f (Get-Item $Installer).Length, $Sw.Elapsed.TotalSeconds)
+          $ArgList = @('/install', '/quiet', '/norestart', "/log=$Log")
+          Write-Host "Running installer with: $($ArgList -join ' ')"
+          $Proc = Start-Process -FilePath $Installer -ArgumentList $ArgList -Wait -PassThru
           if ($Proc.ExitCode -ne 0) {
-            if (Test-Path $Log) { Get-Content $Log -Tail 80 }
-            throw "Swift installer exited with $($Proc.ExitCode)"
+            $Tail = if (Test-Path $Log) { (Get-Content $Log -Tail 60) -join "`n" } else { '(no installer log)' }
+            Write-Host "::error::Swift installer exit $($Proc.ExitCode). Tail: $Tail"
+            throw "Swift installer failed with $($Proc.ExitCode)"
           }
           $SwiftBin = Join-Path $env:LOCALAPPDATA "Programs\Swift\usr\bin"
           if (-not (Test-Path (Join-Path $SwiftBin "swift.exe"))) {
-            throw "swift.exe not found under $SwiftBin"
+            Write-Host "::error::swift.exe not found under $SwiftBin; log tail: $(if (Test-Path $Log) { (Get-Content $Log -Tail 40) -join "`n" })"
+            throw "Swift toolchain missing"
           }
           Add-Content -Path $env:GITHUB_PATH -Value $SwiftBin
       - name: Build and run integration example
