@@ -18,7 +18,11 @@ let package = Package(
     products: [
         .library(
             name: "OpenSSL",
-            targets: ["OpenSSLApple", "OpenSSLCrossPlatform"]
+            targets: [
+                "OpenSSLApple",
+                "OpenSSLCrossPlatform",
+                "OpenSSLSystemLibraries"
+            ]
         )
     ],
     targets: [
@@ -29,6 +33,21 @@ let package = Package(
         .binaryTarget(
             name: "OpenSSLCrossPlatform",
             path: "Artifacts/OpenSSL.artifactbundle"
+        ),
+        // SE-0482 artifact bundle manifests cannot declare transitive system
+        // library dependencies. SwiftPM propagates linkerSettings from library
+        // targets in a product to downstream link steps, so this tiny target
+        // supplies the MSVC system libraries required by OpenSSL.lib on Windows.
+        .target(
+            name: "OpenSSLSystemLibraries",
+            linkerSettings: [
+                .linkedLibrary("advapi32", .when(platforms: [.windows])),
+                .linkedLibrary("crypt32", .when(platforms: [.windows])),
+                .linkedLibrary("gdi32", .when(platforms: [.windows])),
+                .linkedLibrary("ntdll", .when(platforms: [.windows])),
+                .linkedLibrary("user32", .when(platforms: [.windows])),
+                .linkedLibrary("ws2_32", .when(platforms: [.windows]))
+            ]
         )
     ]
 )

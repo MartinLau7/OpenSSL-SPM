@@ -74,6 +74,41 @@ jobs:
           name: staging-windows
           path: build/staging/windows/
 
+  windows-integration:
+    name: Windows SwiftPM integration (x64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable Developer Mode
+        shell: pwsh
+        run: |
+          $Key = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
+          New-Item -Path $Key -Force | Out-Null
+          New-ItemProperty -Path $Key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: Install Swift 6.2 toolchain
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $Installer = Join-Path $env:RUNNER_TEMP "swift-6.2-RELEASE-windows10.exe"
+          $Log = Join-Path $env:RUNNER_TEMP "swift-install.log"
+          Invoke-WebRequest -Uri "https://download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe" -OutFile $Installer
+          $Proc = Start-Process -FilePath $Installer -ArgumentList "/quiet","/norestart","/log",$Log -Wait -PassThru
+          if ($Proc.ExitCode -ne 0) {
+            if (Test-Path $Log) { Get-Content $Log -Tail 80 }
+            throw "Swift installer exited with $($Proc.ExitCode)"
+          }
+          $SwiftBin = Join-Path $env:LOCALAPPDATA "Programs\Swift\usr\bin"
+          if (-not (Test-Path (Join-Path $SwiftBin "swift.exe"))) {
+            throw "swift.exe not found under $SwiftBin"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $SwiftBin
+      - name: Build and run integration example
+        shell: pwsh
+        run: |
+          swift --version
+          swift build --package-path Integration-Examples/SwiftPM
+          Integration-Examples/SwiftPM/.build/debug/Example.exe
+
   package:
     name: Assemble SE-0482 artifact bundle
     needs: [linux, windows]
