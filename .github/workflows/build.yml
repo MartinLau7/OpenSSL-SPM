@@ -122,23 +122,18 @@ jobs:
           }
           Write-Host "Found Swift toolchain: $($SwiftExe.FullName)"
           Add-Content -Path $env:GITHUB_PATH -Value $SwiftExe.DirectoryName
-          $Diag = @()
-          $Diag += "INSTALLER_EXIT=$($Proc.ExitCode)"
-          $Diag += "SWIFT_EXE=$($SwiftExe.FullName)"
-          $Diag += "DIR_DLLS=" + ((Get-ChildItem -Path $SwiftExe.DirectoryName -Filter *.dll -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ',')
-          $Ver = & $SwiftExe.FullName --version 2>&1 | Out-String
-          $Diag += "SWIFT_VERSION_EXIT=$LASTEXITCODE"
-          $Diag += "SWIFT_VERSION=$Ver"
-          if (Test-Path $Log) { $Diag += "INSTALL_LOG_TAIL=" + ((Get-Content $Log -Tail 15) -join ' | ') }
-          $Diag += "MACHINE_PATH=" + [Environment]::GetEnvironmentVariable('Path','Machine')
-          $Diag += "USER_PATH=" + [Environment]::GetEnvironmentVariable('Path','User')
+          & $SwiftExe.FullName --version 2>&1 | Out-Null
           $RuntimeRoots = @((Join-Path $env:LOCALAPPDATA 'Programs\Swift'), 'C:\Library')
+          $CoreHits = @()
           foreach ($Root in $RuntimeRoots) {
             if (Test-Path $Root) {
-              $Found = Get-ChildItem -Path $Root -Filter libswiftCore.dll -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3 -ExpandProperty FullName
-              $Diag += "LIBSWIFTCORE_IN_$Root=" + ($Found -join ' | ')
+              $CoreHits += Get-ChildItem -Path $Root -Filter libswiftCore.dll -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3 -ExpandProperty FullName
             }
           }
+          $Diag = @()
+          $Diag += "EXIT=$($Proc.ExitCode) VER_EXIT=$LastExitCode"
+          $Diag += "COREDLL=" + ($CoreHits -join ' | ')
+          $Diag += "USER_PATH=" + [Environment]::GetEnvironmentVariable('Path','User')
           $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Diag -join "`n"))
           Write-Host "::notice::Windows Swift toolchain diagnostic B64: $B64"
       - uses: ilammy/msvc-dev-cmd@v1
