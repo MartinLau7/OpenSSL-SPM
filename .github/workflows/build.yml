@@ -130,17 +130,20 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $BuildLog = Join-Path $env:RUNNER_TEMP "swiftpm-build.log"
+          $SwiftCmd = Get-Command swift.exe -ErrorAction SilentlyContinue
+          Write-Host "swift.exe => $($SwiftCmd.Source)"
+          Get-ChildItem -Path $SwiftCmd.Source -Filter *.dll | Select-Object -ExpandProperty Name | Sort-Object | Out-String | Write-Host
           swift --version 2>&1 | Tee-Object -FilePath $BuildLog
-          swift build --package-path Integration-Examples/SwiftPM 2>&1 | Tee-Object -FilePath $BuildLog -Append
+          swift build -v --package-path Integration-Examples/SwiftPM 2>&1 | Tee-Object -FilePath $BuildLog -Append
           if ($LASTEXITCODE -ne 0) {
-            $Tail = (Get-Content $BuildLog -Tail 80) -join "`n"
-            Write-Host "::error::swift build failed ($LASTEXITCODE). Tail: $Tail"
+            $Tail = ((Get-Content $BuildLog -Tail 30) -join ' | ') -replace '%', '%25' -replace '\r?\n', '%0A'
+            Write-Host "::error::swift build failed ($LASTEXITCODE). Log: $Tail"
             exit $LASTEXITCODE
           }
           Integration-Examples/SwiftPM/.build/debug/Example.exe 2>&1 | Tee-Object -FilePath $BuildLog -Append
           if ($LASTEXITCODE -ne 0) {
-            $Tail = (Get-Content $BuildLog -Tail 40) -join "`n"
-            Write-Host "::error::Example.exe failed ($LASTEXITCODE). Tail: $Tail"
+            $Tail = ((Get-Content $BuildLog -Tail 20) -join ' | ') -replace '%', '%25'
+            Write-Host "::error::Example.exe failed ($LASTEXITCODE). Log: $Tail"
             exit $LASTEXITCODE
           }
 
