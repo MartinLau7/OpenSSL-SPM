@@ -263,12 +263,12 @@ jobs:
             echo "::error::missing checksums in release-assets/checksums.txt"
             exit 1
           fi
-          # Mirror the upstream release tag (3.6.5000) as a formal release,
-          # adding the SE-0482 artifact bundle for Linux / Windows.
+          # Mirror the upstream release tag (3.6.5000) and publish follow-up
+          # package releases (3.6.5001+) with the same OpenSSL 3.6.5 binaries.
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [[ "$GITHUB_REF_NAME" == 3.6.5000* ]]; then
             TAG_NAME="$GITHUB_REF_NAME"
           else
-            TAG_NAME="3.6.5000"
+            TAG_NAME="3.6.5001"
           fi
           {
             echo "tag_name=$TAG_NAME"
@@ -281,7 +281,7 @@ jobs:
           url = f"https://github.com/{repo}/releases/download/{tag}"
           text = f"""OpenSSL {tag} (OpenSSL 3.6.5) for Apple, Linux and Windows.
 
-          `OpenSSL.xcframework.zip` is identical to the upstream [krzyzanowskim/OpenSSL {tag}](https://github.com/krzyzanowskim/OpenSSL/releases/download/{tag}/OpenSSL.xcframework.zip) release asset; `OpenSSL.artifactbundle.zip` adds Linux (x86_64, aarch64) and Windows (x64, arm64, MSVC) support via SE-0482.
+          `OpenSSL.xcframework.zip` is identical to the upstream [krzyzanowskim/OpenSSL 3.6.5000](https://github.com/krzyzanowskim/OpenSSL/releases/download/3.6.5000/OpenSSL.xcframework.zip) release asset; `OpenSSL.artifactbundle.zip` adds Linux (x86_64, aarch64) and Windows (x64, arm64, MSVC) support via SE-0482. Depending on this package also provides a lowercase `#include <openssl/...>` header search path on Apple.
 
           ### SwiftPM package dependency
 

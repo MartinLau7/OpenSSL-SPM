@@ -35,7 +35,7 @@ import PackageDescription
 let package = Package(
     name: "MyPackage",
     dependencies: [
-        .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5000")
+        .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5001")
     ],
     targets: [
         .target(
@@ -48,7 +48,7 @@ let package = Package(
 )
 ```
 
-In Xcode, choose **File → Add Package Dependencies…** and enter the repository URL, then select the `3.6.5000` release.
+In Xcode, choose **File → Add Package Dependencies…** and enter the repository URL, then select the `3.6.5001` release.
 
 ## Usage
 
@@ -86,7 +86,7 @@ Integration-Examples/SwiftPM/.build/debug/Example
 
 ## Release Assets
 
-CI publishes archives to the stable GitHub Release [`3.6.5000`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5000) (aligned with upstream, marked latest, not a prerelease):
+CI publishes archives to the stable GitHub Release [`3.6.5001`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5001) (marked latest, not a prerelease). [`3.6.5000`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5000) remains the initial upstream-aligned release:
 
 | Asset | Purpose |
 | --- | --- |
@@ -94,14 +94,14 @@ CI publishes archives to the stable GitHub Release [`3.6.5000`](https://github.c
 | `OpenSSL.artifactbundle.zip` | SE-0482 static-library bundle for Linux and Windows |
 | `checksums.txt` | `swift package compute-checksum` results for both archives |
 
-Pushing `main`, manually triggering `workflow_dispatch`, or pushing a `3.6.5000*` tag updates that Release's assets and notes. The upstream XCFramework archive is downloaded and verified rather than repackaged.
+Pushing `main`, manually triggering `workflow_dispatch`, or pushing a `3.6.5000*` tag updates the latest Release's assets and notes. The upstream XCFramework archive is downloaded and verified rather than repackaged.
 
 Downstream projects can also declare a remote binary target directly (take the checksum from the Release's `checksums.txt`):
 
 ```swift
 .binaryTarget(
     name: "OpenSSLCrossPlatform",
-    url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5000/OpenSSL.artifactbundle.zip",
+    url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5001/OpenSSL.artifactbundle.zip",
     checksum: "<value from checksums.txt>"
 )
 ```

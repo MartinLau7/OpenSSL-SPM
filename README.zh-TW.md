@@ -35,7 +35,7 @@ import PackageDescription
 let package = Package(
     name: "MyPackage",
     dependencies: [
-        .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5000")
+        .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5001")
     ],
     targets: [
         .target(
@@ -48,7 +48,7 @@ let package = Package(
 )
 ```
 
-在 Xcode 中可透過 **File → Add Package Dependencies…** 輸入儲存庫網址，並選擇 `3.6.5000` 版本的發行標籤。
+在 Xcode 中可透過 **File → Add Package Dependencies…** 輸入儲存庫網址，並選擇 `3.6.5001` 版本的發行標籤。
 
 ## 使用方式
 
@@ -86,7 +86,7 @@ Integration-Examples/SwiftPM/.build/debug/Example
 
 ## Release 發行資產
 
-CI 會將歸檔發布至正式 GitHub Release [`3.6.5000`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5000)（與上游對齊、標記為 latest、非 prerelease）：
+CI 會將歸檔發布至正式 GitHub Release [`3.6.5001`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5001)（標記為 latest、非 prerelease）；[`3.6.5000`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5000) 保留為最初與上游對齊的發行版本：
 
 | 資產 | 用途 |
 | --- | --- |
@@ -94,14 +94,14 @@ CI 會將歸檔發布至正式 GitHub Release [`3.6.5000`](https://github.com/Ma
 | `OpenSSL.artifactbundle.zip` | Linux / Windows 的 SE-0482 靜態庫 bundle |
 | `checksums.txt` | 上述兩個 zip 的 `swift package compute-checksum` 結果 |
 
-推送 `main`、手動觸發 `workflow_dispatch`，或推送 `3.6.5000*` tag 時，CI 會更新該 Release 的資產與說明；上游 XCFramework Zip 採直接下載並校驗的方式，不重新打包。
+推送 `main`、手動觸發 `workflow_dispatch`，或推送 `3.6.5000*` tag 時，CI 會更新最新 Release 的資產與說明；上游 XCFramework Zip 採直接下載並校驗的方式，不重新打包。
 
 下游專案也可直接宣告遠端二進位目標（checksum 請取自該 Release 的 `checksums.txt`）：
 
 ```swift
 .binaryTarget(
     name: "OpenSSLCrossPlatform",
-    url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5000/OpenSSL.artifactbundle.zip",
+    url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5001/OpenSSL.artifactbundle.zip",
     checksum: "<從 checksums.txt 取得>"
 )
 ```
