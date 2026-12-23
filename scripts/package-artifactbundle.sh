@@ -44,8 +44,8 @@ cp "${ROOT_DIR}/shim/shim.h" "${BUNDLE_DIR}/include/OpenSSL/shim.h"
 VARIANTS=(
   "aarch64-unknown-linux-gnu|defined(__linux__) && defined(__aarch64__)|lib/linux-aarch64/libOpenSSL.a"
   "x86_64-unknown-linux-gnu|defined(__linux__) && defined(__x86_64__)|lib/linux-x86_64/libOpenSSL.a"
-  "aarch64-unknown-windows-msvc|defined(_WIN32) && defined(_M_ARM64)|lib/windows-aarch64/libOpenSSL.lib"
-  "x86_64-unknown-windows-msvc|defined(_WIN32) && defined(_M_X64)|lib/windows-x86_64/libOpenSSL.lib"
+  "aarch64-unknown-windows-msvc|defined(_WIN32) && defined(_M_ARM64)|lib/windows-aarch64/OpenSSL.lib"
+  "x86_64-unknown-windows-msvc|defined(_WIN32) && defined(_M_X64)|lib/windows-x86_64/OpenSSL.lib"
 )
 
 os_for_triple() {

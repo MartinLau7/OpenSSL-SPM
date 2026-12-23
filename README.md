@@ -87,7 +87,7 @@ make linux
 .\scripts\build-windows.ps1 -Arch arm64
 ```
 
-产物写入 `build/staging/windows/<triple>/libOpenSSL.lib`（通过 `lib.exe` 合并；SwiftPM 6.2 要求静态库以 `lib` 开头命名）。
+产物写入 `build/staging/windows/<triple>/OpenSSL.lib`（通过 `lib.exe` 合并，遵循 MSVC 静态库命名）。
 
 ### 打包与校验
 
@@ -101,7 +101,8 @@ CI 会自动完成 Linux + Windows 构建、打包与四变体 ELF/COFF 架构�
 
 ## 已知限制
 
-- **Windows 系统库**：CI 已在 `windows-2022`（MSVC + NASM 2.16.03）上构建并合并 x64 / arm64 静态库 `libOpenSSL.lib`，四变体均已纳入 artifact bundle，并在 GitHub Actions 上用 Swift 6.2 实际完成 `import OpenSSL` 到运行示例的端到端验证。SE-0482 的 artifact bundle 清单不支持声明传递链接依赖，因此包内 `OpenSSLSystemLibraries` 库目标通过条件 `linkerSettings` 自动为 Windows 客户端链接 `advapi32 / crypt32 / gdi32 / user32 / ws2_32`（MSVC CRT 与 kernel32 由工具链默认提供）。Linux 下以 glibc 2.35 (`ubuntu-22.04`) 构建，`dlopen`/`pthread` 已并入 libc，可通过 SwiftPM 符号审计。
+- **Windows 工具链版本**：CI 在 `windows-2022`（MSVC + NASM 2.16.03）上构建并合并 x64 / arm64 静态库 `OpenSSL.lib`，并在 GitHub Actions 上用 Swift 6.4.4 完成 `import OpenSSL` 到运行示例的端到端验证。Windows 客户端需使用 **Swift 6.3 或更高版本**：SwiftPM 6.2 对 Windows 静态库存在命名缺陷（要求 `lib` 前缀却按 `-lOpenSSL → OpenSSL.lib` 查找），该问题在 SwiftPM 6.3 修复（支持原生 `OpenSSL.lib`）；Apple 与 Linux 从 Swift 6.2 起可用。
+- **Windows 系统库**：SE-0482 的 artifact bundle 清单不支持声明传递链接依赖，因此包内 `OpenSSLSystemLibraries` 库目标通过条件 `linkerSettings` 自动为 Windows 客户端链接 `advapi32 / crypt32 / gdi32 / user32 / ws2_32`（MSVC CRT 与 kernel32 由工具链默认提供）。Linux 下以 glibc 2.35 (`ubuntu-22.04`) 构建，`dlopen`/`pthread` 已并入 libc，可通过 SwiftPM 符号审计。
 - **上游 3.6 分支已 EOL**：OpenSSL 3.6 系列于 2026-11-01 停止支持；版本按需求固定为 3.6.5，生产环境建议评估迁移至 3.5.x LTS 或 4.x。
 - 同一 `OpenSSL` product 同时声明两个二进制目标；SwiftPM 在非匹配平台会打印 `ignoring 'OpenSSL' because the artifact bundle did not contain a matching variant` / XCFramework 无对应 slice 的提示，属预期行为，不影响构建。
 

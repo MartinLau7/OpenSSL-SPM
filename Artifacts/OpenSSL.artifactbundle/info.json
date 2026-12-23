@@ -30,7 +30,7 @@
           }
         },
         {
-          "path": "lib/windows-aarch64/libOpenSSL.lib",
+          "path": "lib/windows-aarch64/OpenSSL.lib",
           "supportedTriples": [
             "aarch64-unknown-windows-msvc"
           ],
@@ -42,7 +42,7 @@
           }
         },
         {
-          "path": "lib/windows-x86_64/libOpenSSL.lib",
+          "path": "lib/windows-x86_64/OpenSSL.lib",
           "supportedTriples": [
             "x86_64-unknown-windows-msvc"
           ],

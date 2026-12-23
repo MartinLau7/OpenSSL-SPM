@@ -69,9 +69,9 @@ try {
 }
 finally { Pop-Location }
 
-# SE-0482 declares a single static library per variant. SwiftPM 6.2 requires
-# static library filenames to be prefixed with "lib" on all platforms.
-$OutLib = Join-Path $Stage "libOpenSSL.lib"
+# SE-0482 declares a single static library per variant. Windows uses the
+# canonical MSVC name OpenSSL.lib (supported by SwiftPM 6.3+ on Windows).
+$OutLib = Join-Path $Stage "OpenSSL.lib"
 & lib.exe /nologo "/OUT:$OutLib" (Join-Path $Prefix "lib\libcrypto.lib") (Join-Path $Prefix "lib\libssl.lib")
 if ($LASTEXITCODE -ne 0) { throw "lib.exe merge failed" }
 

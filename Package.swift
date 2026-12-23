@@ -37,7 +37,7 @@ let package = Package(
         // SE-0482 artifact bundle manifests cannot declare transitive system
         // library dependencies. SwiftPM propagates linkerSettings from library
         // targets in a product to downstream link steps, so this tiny target
-        // supplies the MSVC system libraries required by libOpenSSL.lib on Windows.
+        // supplies the MSVC system libraries required by OpenSSL.lib on Windows.
         .target(
             name: "OpenSSLSystemLibraries",
             linkerSettings: [
