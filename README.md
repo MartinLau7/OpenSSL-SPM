@@ -1,16 +1,56 @@
-# OpenSSL 3.6.5 for Swift (Apple / Linux / Windows)
+# OpenSSL 3.6.5 for Swift
 
 **Languages:** English | [繁體中文](README.zh-TW.md)
 
-This Swift Package Manager distribution of [krzyzanowskim/OpenSSL](https://github.com/krzyzanowskim/OpenSSL) consistently uses **OpenSSL 3.6.5**:
+A Swift Package Manager distribution of [krzyzanowskim/OpenSSL](https://github.com/krzyzanowskim/OpenSSL), bringing **OpenSSL 3.6.5** to Apple, Linux, and Windows through a single `OpenSSL` product.
 
-| Platform | Distribution | Binary |
-|---|---|---|
-| iOS / macOS / Catalyst / tvOS / visionOS / watchOS | Upstream `OpenSSL.xcframework` | `Frameworks/OpenSSL.xcframework` |
-| Linux (x86_64, aarch64) | [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle | `Artifacts/OpenSSL.artifactbundle` |
-| Windows (x64, arm64, MSVC) | SE-0482 `staticLibrary` artifact bundle | `Artifacts/OpenSSL.artifactbundle` |
+## Features
 
-Both binary targets expose the same C module, `OpenSSL`, so application code does not need platform-specific imports:
+- **One version across platforms** — OpenSSL 3.6.5 everywhere, exposed as the same C module `OpenSSL`.
+- **Apple** — upstream `OpenSSL.xcframework` for iOS, macOS, Catalyst, tvOS, visionOS, and watchOS.
+- **Linux & Windows** — [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle for Linux (x86_64, aarch64) and Windows (x64, arm64, MSVC).
+- **Single import** — `import OpenSSL` in Swift, `#include <OpenSSL/ssl.h>` in C / Objective-C, including the `shim.h` compatibility layer.
+- **Automatic system linking** — Windows system libraries are linked by the package; no client-side linker flags required.
+
+## Requirements
+
+| Requirement | Version |
+| --- | --- |
+| Swift | 6.3 or newer (`swift-tools-version: 6.3`) |
+| iOS / tvOS | 15.0+ |
+| macOS | 12.0+ |
+| watchOS | 9.0+ |
+| visionOS | 1.3+ |
+| Linux | glibc 2.35 (Ubuntu 22.04), x86_64 / aarch64 |
+| Windows | MSVC, x64 / arm64 |
+
+## Installation
+
+Add the package dependency in `Package.swift`:
+
+```swift
+// swift-tools-version: 6.3
+import PackageDescription
+
+let package = Package(
+    name: "MyPackage",
+    dependencies: [
+        .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5000")
+    ],
+    targets: [
+        .target(
+            name: "MyTarget",
+            dependencies: [
+                .product(name: "OpenSSL", package: "OpenSSL-SPM")
+            ]
+        )
+    ]
+)
+```
+
+In Xcode, choose **File → Add Package Dependencies…** and enter the repository URL, then select the `3.6.5000` release.
+
+## Usage
 
 ```swift
 import OpenSSL
@@ -19,43 +59,42 @@ print(OPENSSL_VERSION_TEXT) // OpenSSL 3.6.5 29 Sep 2026
 let ctx = SSL_CTX_new(TLS_method())
 ```
 
-C and Objective-C targets can also use `#include <OpenSSL/ssl.h>` (the same header layout as the upstream Apple framework, including the `shim.h` compatibility layer).
+C and Objective-C targets can include the headers directly:
 
-## Integration
-
-Requires Swift 6.3 or newer (`Package.swift` uses `swift-tools-version: 6.3`; Windows SE-0482 static libraries require SwiftPM 6.3 or newer; Apple platforms continue to use the upstream minimum deployment versions).
-
-```swift
-dependencies: [
-    .package(url: "https://github.com/MartinLau7/OpenSSL-SPM.git", from: "3.6.5000")
-],
-targets: [
-    .target(name: "MyTarget", dependencies: [
-        .product(name: "OpenSSL", package: "OpenSSL-SPM")
-    ])
-]
+```c
+#include <OpenSSL/ssl.h>
 ```
 
-Local integration example:
+Build and run the bundled integration example:
 
 ```bash
 swift build --disable-sandbox --package-path Integration-Examples/SwiftPM
+Integration-Examples/SwiftPM/.build/debug/Example
 ```
 
-## Automated Releases
+## Supported Platforms & Binaries
 
-After CI builds succeed, archives are generated and published to a GitHub Release automatically:
+| Platform | Distribution | Artifact |
+| --- | --- | --- |
+| iOS / macOS / Catalyst / tvOS / visionOS / watchOS | Upstream `OpenSSL.xcframework` | `Frameworks/OpenSSL.xcframework` |
+| Linux (x86_64, aarch64) | SE-0482 `staticLibrary` artifact bundle | `Artifacts/OpenSSL.artifactbundle` |
+| Windows (x64, arm64, MSVC) | SE-0482 `staticLibrary` artifact bundle | `Artifacts/OpenSSL.artifactbundle` |
+
+`Package.swift` is compiled for the host platform: Apple hosts include both `OpenSSL.xcframework` and the SE-0482 bundle in the `OpenSSL` product, while Linux and Windows hosts include only the SE-0482 bundle. This avoids SwiftPM 6.3+ errors caused by an XCFramework without a slice for the active platform, while every platform still exposes the same `OpenSSL` product and `import OpenSSL` module.
+
+## Release Assets
+
+CI publishes archives to the stable GitHub Release [`3.6.5000`](https://github.com/MartinLau7/OpenSSL-SPM/releases/tag/3.6.5000) (aligned with upstream, marked latest, not a prerelease):
 
 | Asset | Purpose |
 | --- | --- |
-| `OpenSSL.xcframework.zip` | XCFramework for Apple platforms, **byte-for-byte identical** to the upstream `krzyzanowskim/OpenSSL` 3.6.5000 release asset |
-| `OpenSSL.artifactbundle.zip` | SE-0482 static-library bundle for Linux and Windows (new) |
-| `checksums.txt` | `swift package compute-checksum` results for the ZIP archives above |
+| `OpenSSL.xcframework.zip` | Apple XCFramework, **byte-for-byte identical** to upstream `krzyzanowskim/OpenSSL` 3.6.5000 (including `_CodeSignature`, SHA256 `f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea`) |
+| `OpenSSL.artifactbundle.zip` | SE-0482 static-library bundle for Linux and Windows |
+| `checksums.txt` | `swift package compute-checksum` results for both archives |
 
-- The release tag is aligned with upstream as stable release `3.6.5000` (latest, not prerelease). It can be consumed directly with `.package(url: ..., from: "3.6.5000")` or via release assets.
-- Pushing `main`, manually triggering `workflow_dispatch`, or pushing a `3.6.5000*` tag makes CI update the release assets and notes. `OpenSSL.xcframework.zip` is reused and verified directly from the upstream original (including `_CodeSignature`, SHA256 `f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea`) rather than repackaged.
+Pushing `main`, manually triggering `workflow_dispatch`, or pushing a `3.6.5000*` tag updates that Release's assets and notes. The upstream XCFramework archive is downloaded and verified rather than repackaged.
 
-Downstream projects can add a remote binary target directly (use the corresponding checksum from the release `checksums.txt`):
+Downstream projects can also declare a remote binary target directly (take the checksum from the Release's `checksums.txt`):
 
 ```swift
 .binaryTarget(
@@ -65,33 +104,22 @@ Downstream projects can add a remote binary target directly (use the correspondi
 )
 ```
 
-For an Apple host, change the URL to `OpenSSL.xcframework.zip` in the same release (the checksum is identical to upstream). This repository's `Package.swift` still uses local `path` dependencies for offline development and testing. Artifact bundles are archived with fixed timestamps, so unchanged content retains a stable checksum. If static libraries are rebuilt and their contents change, the release and `checksums.txt` are updated together.
+For an Apple host, use `OpenSSL.xcframework.zip` from the same Release instead (checksum identical to upstream). This repository's own `Package.swift` uses local `path` targets for offline development and testing. Bundles are archived with fixed timestamps so unchanged content produces a stable checksum; if a static library is rebuilt, the Release and `checksums.txt` are updated together.
 
-> **Apple note:** The upstream `OpenSSL.xcframework` is a dynamic framework. When imported through `.binaryTarget(url:checksum:)`, SwiftPM does not automatically add an `@loader_path` runtime search path to executable targets. macOS command-line examples need `linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path"])]` on the target, or the framework can be embedded in an app target. This setting is not needed when depending on this package through SwiftPM using a local `path`.
+## Notes & Limitations
 
-## Directory Structure
+> **Apple dynamic framework:** The upstream `OpenSSL.xcframework` contains a dynamic framework. When consumed via `.binaryTarget(url:checksum:)`, SwiftPM does not automatically inject an `@loader_path` runtime search path into executable targets. macOS command-line targets need `linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path"])]`, or the framework must be embedded in an app target. This is not needed when depending on this package through SwiftPM (local `path`), as used above.
 
-```
-Frameworks/OpenSSL.xcframework       Upstream 3.6.5000 release (OpenSSL 3.6.5)
-Artifacts/OpenSSL.artifactbundle     SE-0482 artifacts (info.json + headers + libraries)
-config/, scripts/build.sh,
-scripts/create-frameworks.sh,
-Project.swift, support/, shim/       Upstream Apple build system (fixed to 3.6.5)
-scripts/download-source.sh           Downloads and verifies openssl-3.6.5.tar.gz (SHA256)
-scripts/build-linux.sh               Builds and merges Linux x86_64 / aarch64 static libraries
-scripts/build-windows.ps1            Builds and merges Windows x64 / arm64 (MSVC) static libraries
-scripts/merge_configuration.py       Merges platform configuration.h files with conditional compilation guards
-scripts/package-artifactbundle.sh    Packages headers generated by Configure and staged static libraries
-scripts/package-release-assets.sh    Verifies and reuses upstream XCFramework zip; generates checksums.txt
-scripts/verify-artifactbundle.py     Verifies ELF / COFF target architectures for all variants
-.github/workflows/build.yml          CI builds and verifies four platform variants, regenerates the bundle, and publishes releases
-```
+- **Toolchain version:** All platforms require **Swift 6.3 or newer**; CI Linux/package jobs use `swift:6.3-jammy`. SwiftPM 6.2 had a Windows static-library naming defect (it required a `lib` prefix while `-lOpenSSL` still resolved to `OpenSSL.lib`), fixed in SwiftPM 6.3 with native `OpenSSL.lib` support. CI builds and merges x64 and arm64 `OpenSSL.lib` on `windows-2022` (MSVC + NASM 2.16.03), then validates `import OpenSSL` end to end with Swift 6.4.4.
+- **Windows system libraries:** SE-0482 artifact manifests cannot declare transitive link dependencies, so the `OpenSSLSystemLibraries` library target uses conditional `linkerSettings` to link `advapi32`, `crypt32`, `gdi32`, `user32`, and `ws2_32` for Windows clients. The MSVC CRT and `kernel32` are provided by the toolchain.
+- **Linux baseline:** Libraries are built against glibc 2.35 (`ubuntu-22.04`). `dlopen` and `pthread` are part of libc and can be verified by the SwiftPM symbol audit.
+- **Upstream 3.6 branch is EOL:** OpenSSL 3.6 reached end of life on 2026-11-01. This package intentionally stays on 3.6.5; production deployments should evaluate migrating to 3.5.x LTS or 4.x.
 
-## Rebuilding from Source
+## Building from Source
 
 ### Apple
 
-Use the upstream workflow (requires macOS, Xcode, Tuist, and an Apple Distribution signing identity):
+Follow the upstream workflow (requires macOS, Xcode, Tuist, and an Apple Distribution signing identity):
 
 ```bash
 make SIGNING_IDENTITY="Apple Distribution: ..."   # project + build + frameworks
@@ -99,14 +127,14 @@ make SIGNING_IDENTITY="Apple Distribution: ..."   # project + build + frameworks
 
 ### Linux (x86_64 + aarch64)
 
-Run directly on Linux or build through Swift's official Linux image on macOS:
+Run directly on Linux or via Swift's official image on macOS:
 
 ```bash
 make linux
 # Or: docker run --rm -v "$PWD:/work" -w /work swift:6.3-jammy ./scripts/build-linux.sh
 ```
 
-Artifacts are written to `build/staging/linux/<triple>/libOpenSSL.a`. The script merges `libcrypto.a` and `libssl.a` into the single static library required by SE-0482 and verifies the source archive SHA256.
+Output goes to `build/staging/linux/<triple>/libOpenSSL.a`. The script merges `libcrypto.a` and `libssl.a` into the single static library required by SE-0482 and verifies the source archive SHA256.
 
 ### Windows (x64 + arm64)
 
@@ -117,9 +145,9 @@ Run in a Visual Studio Developer Prompt or GitHub Windows runner (requires MSVC,
 .\scripts\build-windows.ps1 -Arch arm64
 ```
 
-Artifacts are written to `build/staging/windows/<triple>/OpenSSL.lib` (merged with `lib.exe`, following the MSVC static-library convention).
+Output goes to `build/staging/windows/<triple>/OpenSSL.lib` (merged with `lib.exe`, following the MSVC static-library convention).
 
-### Packaging and Verification
+### Packaging & Verification
 
 ```bash
 make bundle
@@ -127,15 +155,25 @@ make bundle
 swift package experimental-audit-binary-artifact Artifacts/OpenSSL.artifactbundle.zip
 ```
 
-CI builds Linux and Windows, packages the artifact bundle, verifies all four ELF/COFF variants, and commits the generated prebuilt output back to `Artifacts/OpenSSL.artifactbundle` (using `[skip ci]` to avoid recursive triggers). It then publishes `OpenSSL.artifactbundle.zip`, `OpenSSL.xcframework.zip`, and `checksums.txt` to GitHub Releases (see [Automated Releases](#automated-releases)). `swift package experimental-audit-binary-artifact` is an enforced quality gate (the LLVM objdump toolchain issue in Swift 6.3 `swift:6.3-jammy` has been resolved). The repository uses a local `path` dependency for offline development and testing.
+CI builds Linux and Windows, packages the artifact bundle, verifies all four ELF/COFF variants, and commits the prebuilt output back to `Artifacts/OpenSSL.artifactbundle` with `[skip ci]` to avoid recursive triggers. `swift package experimental-audit-binary-artifact` is enforced as a quality gate (the LLVM objdump toolchain issue in `swift:6.3-jammy` is resolved).
 
-## Known Limitations
+### Repository Layout
 
-- **Toolchain version:** All platforms require **Swift 6.3 or newer** (`swift-tools-version: 6.3`; CI Linux/package jobs use `swift:6.3-jammy`). SwiftPM 6.2 has a Windows static-library naming defect (it requires a `lib` prefix while `-lOpenSSL` resolves to `OpenSSL.lib`). This was fixed in SwiftPM 6.3 with support for native `OpenSSL.lib`. CI builds and merges the x64 and arm64 static libraries as `OpenSSL.lib` on `windows-2022` (MSVC + NASM 2.16.03), then validates end-to-end `import OpenSSL` with Swift 6.4.4.
-- **Windows system libraries:** SE-0482 artifact manifests cannot declare transitive link dependencies, so the package's `OpenSSLSystemLibraries` library target uses conditional `linkerSettings` to link Windows clients with `advapi32`, `crypt32`, `gdi32`, `user32`, and `ws2_32` (the MSVC CRT and kernel32 are supplied by the toolchain).
-- **Linux baseline:** Libraries are built on glibc 2.35 (`ubuntu-22.04`). `dlopen` and `pthread` are included in libc and can be verified by the SwiftPM symbol audit.
-- **Upstream 3.6 branch is EOL:** OpenSSL 3.6 reached end of life on 2026-11-01. This package deliberately remains fixed at 3.6.5; production environments should evaluate migrating to 3.5.x LTS or 4.x.
-- `Package.swift` compiles platform-specific manifests: Apple hosts include both `OpenSSL.xcframework` and the SE-0482 bundle in the `OpenSSL` product; Linux and Windows hosts include only the SE-0482 bundle, avoiding SwiftPM 6.3+ errors caused by an XCFramework that has no slice for the active platform. Every platform still exposes the same `OpenSSL` product and `import OpenSSL` module.
+```
+Frameworks/OpenSSL.xcframework       Upstream 3.6.5000 release (OpenSSL 3.6.5)
+Artifacts/OpenSSL.artifactbundle     SE-0482 artifacts (info.json + headers + libraries)
+config/, scripts/build.sh,
+scripts/create-frameworks.sh,
+Project.swift, support/, shim/       Upstream Apple build system (fixed to 3.6.5)
+scripts/download-source.sh           Downloads and verifies openssl-3.6.5.tar.gz (SHA256)
+scripts/build-linux.sh               Builds and merges Linux x86_64 / aarch64 static libraries
+scripts/build-windows.ps1            Builds and merges Windows x64 / arm64 (MSVC) static libraries
+scripts/merge_configuration.py       Merges platform configuration.h with conditional compilation guards
+scripts/package-artifactbundle.sh    Packages Configure-generated headers and staged static libraries
+scripts/package-release-assets.sh    Verifies and reuses the upstream XCFramework zip; generates checksums.txt
+scripts/verify-artifactbundle.py     Verifies ELF / COFF architectures for all four variants
+.github/workflows/build.yml          CI: builds, verifies, commits prebuilt bundle, publishes Release
+```
 
 ## License
 
