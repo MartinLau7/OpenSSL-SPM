@@ -145,8 +145,10 @@ jobs:
           swift --version 2>&1 | Tee-Object -FilePath $BuildLog
           swift build -v --package-path Integration-Examples/SwiftPM 2>&1 | Tee-Object -FilePath $BuildLog -Append
           if ($LASTEXITCODE -ne 0) {
-            $Tail = (Get-Content $BuildLog -Tail 40) -join "`n"
-            $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Tail))
+            $Lines = @(Get-Content $BuildLog | Where-Object { $_ -match 'error:|warning:|LNK|Invalid manifest|exception|Compiled with' } | Select-Object -First 8)
+            if (-not $Lines) { $Lines = @(Get-Content $BuildLog -Tail 6) }
+            $Compact = (($Lines | ForEach-Object { $_.Substring(0, [Math]::Min($_.Length, 240)) }) -join "`n")
+            $B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Compact))
             Write-Host "::error::swift build failed ($LASTEXITCODE). B64: $B64"
             exit $LASTEXITCODE
           }
