@@ -4,8 +4,10 @@ import PackageDescription
 // OpenSSL 3.6.5 for Apple, Linux, and Windows.
 // - Apple: upstream OpenSSL.xcframework (static libcrypto/libssl wrapped in a framework).
 // - Linux / Windows: SE-0482 staticLibrary artifact bundle (SwiftPM 6.3+).
-// Both binary targets expose the same `OpenSSL` C module, so Swift/C clients
-// use `import OpenSSL` or `#include <OpenSSL/...>` uniformly on every platform.
+// Both binary targets expose the same `OpenSSL` C module, so Swift clients
+// use `import OpenSSL` everywhere. C / Objective-C sources and the source
+// build scripts use the canonical lowercase `#include <openssl/...>` path;
+// the prebuilt upstream Apple XCFramework still exposes `<OpenSSL/...>`.
 //
 // The manifest is compiled for the host platform: declaring the Apple-only
 // XCFramework on Windows would fail SwiftPM 6.3+ with "no library for this

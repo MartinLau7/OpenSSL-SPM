@@ -10,6 +10,9 @@ BASE_PWD="$PWD"
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 
 FWNAME="OpenSSL"
+# Framework/product name stays OpenSSL, but headers use the canonical lowercase
+# openssl/ directory so Apple source builds match Linux and Windows.
+HEADER_DIRNAME="openssl"
 NPROCS="$(sysctl -n hw.ncpu)"
 
 # Setup paths to stuff we need
@@ -187,18 +190,18 @@ build_ios() {
    build "arm64" "iPhoneOS" ${TMP_BUILD_DIR} "iphoneos"
    build "arm64e" "iPhoneOS" ${TMP_BUILD_DIR} "iphoneos"
 
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneOS-arm64/include/openssl" "${SCRIPT_DIR}/../iphoneos/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../iphoneos/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneOS-arm64/include/openssl" "${SCRIPT_DIR}/../iphoneos/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../iphoneos/include/${HEADER_DIRNAME}/shim.h"
 
    # Copy headers
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../iphonesimulator/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../iphonesimulator/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../iphonesimulator/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../iphonesimulator/include/${HEADER_DIRNAME}/shim.h"
 
    # fix inttypes.h
-   find "${SCRIPT_DIR}/../iphoneos/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
-   find "${SCRIPT_DIR}/../iphonesimulator/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../iphoneos/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../iphonesimulator/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
 
-   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../iphonesimulator/include/${FWNAME}/opensslconf.h"
+   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../iphonesimulator/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneSimulator-x86_64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    # arm64e is not required for simulators
@@ -208,7 +211,7 @@ build_ios() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneSimulator-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   OPENSSLCONF_PATH="${SCRIPT_DIR}/../iphoneos/include/${FWNAME}/opensslconf.h"
+   OPENSSLCONF_PATH="${SCRIPT_DIR}/../iphoneos/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    echo "#elif defined(__APPLE__) && defined (__arm64e__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneOS-arm64e/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
@@ -216,9 +219,6 @@ build_ios() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-iPhoneOS-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   # Update include "openssl/" to "OpenSSL/"
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../iphoneos/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../iphonesimulator/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
 
    rm -rf ${TMP_BUILD_DIR}
 }
@@ -242,18 +242,18 @@ build_visionos() {
    build "arm64" "visionOS" ${TMP_BUILD_DIR} "visionos"
    build "arm64e" "visionOS" ${TMP_BUILD_DIR} "visionos"
 
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionOS-arm64/include/openssl" "${SCRIPT_DIR}/../visionos/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../visionos/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionOS-arm64/include/openssl" "${SCRIPT_DIR}/../visionos/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../visionos/include/${HEADER_DIRNAME}/shim.h"
 
    # Copy headers
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../visionsimulator/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../visionsimulator/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../visionsimulator/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../visionsimulator/include/${HEADER_DIRNAME}/shim.h"
 
    # fix inttypes.h
-   find "${SCRIPT_DIR}/../visionos/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
-   find "${SCRIPT_DIR}/../visionsimulator/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../visionos/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../visionsimulator/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
 
-   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../visionsimulator/include/${FWNAME}/opensslconf.h"
+   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../visionsimulator/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionSimulator-x86_64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    # arm64e is not required for simulators
@@ -263,7 +263,7 @@ build_visionos() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionSimulator-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   OPENSSLCONF_PATH="${SCRIPT_DIR}/../visionos/include/${FWNAME}/opensslconf.h"
+   OPENSSLCONF_PATH="${SCRIPT_DIR}/../visionos/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    echo "#elif defined(__APPLE__) && defined (__arm64e__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionOS-arm64e/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
@@ -271,9 +271,6 @@ build_visionos() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-visionOS-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   # Update include "openssl/" to "OpenSSL/"
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../visionos/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../visionsimulator/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
 
    rm -rf ${TMP_BUILD_DIR}
 }
@@ -297,18 +294,18 @@ build_appletvos() {
    build "arm64" "AppleTVOS" ${TMP_BUILD_DIR} "appletvos"
    build "arm64e" "AppleTVOS" ${TMP_BUILD_DIR} "appletvos"
 
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVOS-arm64/include/openssl" "${SCRIPT_DIR}/../appletvos/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../appletvos/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVOS-arm64/include/openssl" "${SCRIPT_DIR}/../appletvos/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../appletvos/include/${HEADER_DIRNAME}/shim.h"
 
    # Copy headers
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../appletvsimulator/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../appletvsimulator/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../appletvsimulator/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../appletvsimulator/include/${HEADER_DIRNAME}/shim.h"
 
    # fix inttypes.h
-   find "${SCRIPT_DIR}/../appletvos/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
-   find "${SCRIPT_DIR}/../appletvsimulator/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../appletvos/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../appletvsimulator/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
 
-   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../appletvsimulator/include/${FWNAME}/opensslconf.h"
+   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../appletvsimulator/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVSimulator-x86_64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    # arm64e is not required for simulators
@@ -318,7 +315,7 @@ build_appletvos() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVSimulator-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   OPENSSLCONF_PATH="${SCRIPT_DIR}/../appletvos/include/${FWNAME}/opensslconf.h"
+   OPENSSLCONF_PATH="${SCRIPT_DIR}/../appletvos/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    echo "#elif defined(__APPLE__) && defined (__arm64e__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVOS-arm64e/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
@@ -326,9 +323,6 @@ build_appletvos() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-AppleTVOS-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   # Update include "openssl/" to "OpenSSL/"
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../appletvos/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../appletvsimulator/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
 
    rm -rf ${TMP_BUILD_DIR}
 }
@@ -352,24 +346,24 @@ build_watchos() {
    build "arm64_32" "watchOS" ${TMP_BUILD_DIR} "watchos"
 
    # Copy headers
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchOS-arm64/include/openssl" "${SCRIPT_DIR}/../watchos/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../watchos/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchOS-arm64/include/openssl" "${SCRIPT_DIR}/../watchos/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../watchos/include/${HEADER_DIRNAME}/shim.h"
 
-   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../watchsimulator/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../watchsimulator/include/${FWNAME}/shim.h"
+   ditto "${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchSimulator-arm64/include/openssl" "${SCRIPT_DIR}/../watchsimulator/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../watchsimulator/include/${HEADER_DIRNAME}/shim.h"
 
    # fix inttypes.h
-   find "${SCRIPT_DIR}/../watchos/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
-   find "${SCRIPT_DIR}/../watchsimulator/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../watchos/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../watchsimulator/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
 
-   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../watchsimulator/include/${FWNAME}/opensslconf.h"
+   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../watchsimulator/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchSimulator-x86_64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#elif defined(__APPLE__) && defined (__arm64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchSimulator-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   OPENSSLCONF_PATH="${SCRIPT_DIR}/../watchos/include/${FWNAME}/opensslconf.h"
+   OPENSSLCONF_PATH="${SCRIPT_DIR}/../watchos/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    echo "#elif defined(__APPLE__) && defined (__arm64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchOS-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
@@ -377,9 +371,6 @@ build_watchos() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-watchOS-arm64_32/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   # Update include "openssl/" to "OpenSSL/"
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../watchos/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../watchsimulator/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
 
    rm -rf ${TMP_BUILD_DIR}
 }
@@ -398,13 +389,13 @@ build_macos() {
    # build "arm64e" "MacOSX" ${TMP_BUILD_DIR} "macosx"
 
    # Copy headers
-   ditto ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX-x86_64/include/openssl "${SCRIPT_DIR}/../macosx/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../macosx/include/${FWNAME}/shim.h"
+   ditto ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX-x86_64/include/openssl "${SCRIPT_DIR}/../macosx/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../macosx/include/${HEADER_DIRNAME}/shim.h"
 
    # fix inttypes.h
-   find "${SCRIPT_DIR}/../macosx/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../macosx/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
 
-   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../macosx/include/${FWNAME}/opensslconf.h"
+   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../macosx/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX-x86_64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    # Apple restricts third-party user-space apps from using arm64e on macOS without disabling SIP.
@@ -414,8 +405,6 @@ build_macos() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   # Update include "openssl/" to "OpenSSL/"
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../macosx/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
 
    rm -rf ${TMP_BUILD_DIR}
 }
@@ -434,13 +423,13 @@ build_catalyst() {
    # build "arm64e" "MacOSX_Catalyst" ${TMP_BUILD_DIR} "macosx_catalyst"
 
    # Copy headers
-   ditto ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX_Catalyst-x86_64/include/openssl "${SCRIPT_DIR}/../macosx_catalyst/include/${FWNAME}"
-   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../macosx_catalyst/include/${FWNAME}/shim.h"
+   ditto ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX_Catalyst-x86_64/include/openssl "${SCRIPT_DIR}/../macosx_catalyst/include/${HEADER_DIRNAME}"
+   cp -f "${SCRIPT_DIR}/../shim/shim.h" "${SCRIPT_DIR}/../macosx_catalyst/include/${HEADER_DIRNAME}/shim.h"
 
    # fix inttypes.h
-   find "${SCRIPT_DIR}/../macosx_catalyst/include/${FWNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
+   find "${SCRIPT_DIR}/../macosx_catalyst/include/${HEADER_DIRNAME}" -type f -name "*.h" -exec sed -i "" -e "s/include <inttypes\.h>/include <stdint\.h>/g" {} \;
 
-   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../macosx_catalyst/include/${FWNAME}/opensslconf.h"
+   local OPENSSLCONF_PATH="${SCRIPT_DIR}/../macosx_catalyst/include/${HEADER_DIRNAME}/opensslconf.h"
    echo "#if defined(__APPLE__) && defined (__x86_64__)" >> ${OPENSSLCONF_PATH}
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX_Catalyst-x86_64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    # Apple restricts third-party user-space apps from using arm64e on macOS/Catalyst without disabling SIP.
@@ -450,8 +439,6 @@ build_catalyst() {
    cat ${TMP_BUILD_DIR}/${OPENSSL_VERSION}-MacOSX_Catalyst-arm64/include/openssl/opensslconf.h >> ${OPENSSLCONF_PATH}
    echo "#endif" >> ${OPENSSLCONF_PATH}
 
-   # Update include "openssl/" to "OpenSSL/"
-   grep -rl '#\s*include\s*<openssl' --include \*.h ${SCRIPT_DIR}/../macosx_catalyst/include | xargs -I@ sed -i '' -e 's/#[[:space:]]*include[[:space:]]*<openssl/#include <OpenSSL/gi' @
 
    rm -rf ${TMP_BUILD_DIR}
 }

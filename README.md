@@ -9,7 +9,7 @@ A Swift Package Manager distribution of [krzyzanowskim/OpenSSL](https://github.c
 - **One version across platforms** — OpenSSL 3.6.5 everywhere, exposed as the same C module `OpenSSL`.
 - **Apple** — upstream `OpenSSL.xcframework` for iOS, macOS, Catalyst, tvOS, visionOS, and watchOS.
 - **Linux & Windows** — [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle for Linux (x86_64, aarch64) and Windows (x64, arm64, MSVC).
-- **Single import** — `import OpenSSL` in Swift on every platform; C / Objective-C uses `#include <openssl/ssl.h>` on Linux / Windows and `#include <OpenSSL/ssl.h>` on Apple (including the `shim.h` compatibility layer).
+- **Single import** — `import OpenSSL` in Swift on every platform; C / Objective-C headers use the canonical lowercase `#include <openssl/...>` in source builds and on Linux / Windows (including the `shim.h` compatibility layer). The prebuilt upstream Apple XCFramework still exposes `<OpenSSL/...>`.
 - **Automatic system linking** — Windows system libraries are linked by the package; no client-side linker flags required.
 
 ## Requirements
@@ -59,14 +59,14 @@ print(OPENSSL_VERSION_TEXT) // OpenSSL 3.6.5 29 Sep 2026
 let ctx = SSL_CTX_new(TLS_method())
 ```
 
-C and Objective-C targets include headers using the platform's canonical path (Swift's `import OpenSSL` is unchanged):
+C and Objective-C targets use the lowercase path in source builds and on Linux / Windows. The prebuilt upstream Apple XCFramework keeps its framework-style `<OpenSSL/...>` path (Swift's `import OpenSSL` is unchanged):
 
 ```c
-// Apple
-#include <OpenSSL/ssl.h>
-
-// Linux / Windows
+// Source builds / Linux / Windows
 #include <openssl/ssl.h>
+
+// Prebuilt upstream Apple XCFramework
+#include <OpenSSL/ssl.h>
 ```
 
 Build and run the bundled integration example:
