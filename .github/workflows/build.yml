@@ -122,12 +122,27 @@ jobs:
           }
           Write-Host "Found Swift toolchain: $($SwiftExe.FullName)"
           Add-Content -Path $env:GITHUB_PATH -Value $SwiftExe.DirectoryName
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Build and run integration example
         shell: pwsh
         run: |
-          swift --version
-          swift build --package-path Integration-Examples/SwiftPM
-          Integration-Examples/SwiftPM/.build/debug/Example.exe
+          $ErrorActionPreference = 'Continue'
+          $BuildLog = Join-Path $env:RUNNER_TEMP "swiftpm-build.log"
+          swift --version 2>&1 | Tee-Object -FilePath $BuildLog
+          swift build --package-path Integration-Examples/SwiftPM 2>&1 | Tee-Object -FilePath $BuildLog -Append
+          if ($LASTEXITCODE -ne 0) {
+            $Tail = (Get-Content $BuildLog -Tail 80) -join "`n"
+            Write-Host "::error::swift build failed ($LASTEXITCODE). Tail: $Tail"
+            exit $LASTEXITCODE
+          }
+          Integration-Examples/SwiftPM/.build/debug/Example.exe 2>&1 | Tee-Object -FilePath $BuildLog -Append
+          if ($LASTEXITCODE -ne 0) {
+            $Tail = (Get-Content $BuildLog -Tail 40) -join "`n"
+            Write-Host "::error::Example.exe failed ($LASTEXITCODE). Tail: $Tail"
+            exit $LASTEXITCODE
+          }
 
   package:
     name: Assemble SE-0482 artifact bundle
