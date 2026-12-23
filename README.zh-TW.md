@@ -9,7 +9,7 @@
 - **全平台統一版本** — 各平台皆為 OpenSSL 3.6.5，對外暴露同一個 C 模組 `OpenSSL`。
 - **Apple** — 上游 `OpenSSL.xcframework`，支援 iOS、macOS、Catalyst、tvOS、visionOS、watchOS。
 - **Linux 與 Windows** — 採用 [SE-0482](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0482-swiftpm-static-library-binary-target-non-apple-platforms.md) `staticLibrary` artifact bundle，支援 Linux（x86_64、aarch64）與 Windows（x64、arm64，MSVC）。
-- **單一匯入方式** — Swift 使用 `import OpenSSL`，C / Objective-C 使用 `#include <OpenSSL/ssl.h>`，並包含 `shim.h` 相容層。
+- **單一匯入方式** — 所有平台 Swift 皆使用 `import OpenSSL`；C / Objective-C 在 Linux / Windows 使用 `#include <openssl/ssl.h>`，在 Apple 使用 `#include <OpenSSL/ssl.h>`，並包含 `shim.h` 相容層。
 - **自動連結系統庫** — Windows 所需的系統庫由套件自動連結，使用端無須額外設定 linker flags。
 
 ## 環境需求
@@ -59,10 +59,14 @@ print(OPENSSL_VERSION_TEXT) // OpenSSL 3.6.5 29 Sep 2026
 let ctx = SSL_CTX_new(TLS_method())
 ```
 
-C / Objective-C 目標可直接引入標頭檔：
+C / Objective-C 目標依平台使用標準標頭路徑（Swift 的 `import OpenSSL` 不變）：
 
 ```c
+// Apple
 #include <OpenSSL/ssl.h>
+
+// Linux / Windows
+#include <openssl/ssl.h>
 ```
 
 建置並執行內附的整合範例：
