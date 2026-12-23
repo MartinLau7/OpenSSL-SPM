@@ -1,5 +1,5 @@
 module OpenSSL {
-    umbrella header "OpenSSL.h"
+    umbrella header "openssl/OpenSSL.h"
     export *
 
     module * { export * }
