@@ -110,12 +110,18 @@ jobs:
             Write-Host "::error::Swift installer exit $($Proc.ExitCode). Tail: $Tail"
             throw "Swift installer failed with $($Proc.ExitCode)"
           }
-          $SwiftBin = Join-Path $env:LOCALAPPDATA "Programs\Swift\usr\bin"
-          if (-not (Test-Path (Join-Path $SwiftBin "swift.exe"))) {
-            Write-Host "::error::swift.exe not found under $SwiftBin; log tail: $(if (Test-Path $Log) { (Get-Content $Log -Tail 40) -join "`n" })"
+          $Toolchains = Join-Path $env:LOCALAPPDATA "Programs\Swift\Toolchains"
+          $SwiftExe = Get-ChildItem -Path $Toolchains -Filter swift.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $SwiftExe) {
+            $Fallback = "C:\Library\Developer\Toolchains\unknown-Asserts-development.xctoolchain\usr\bin\swift.exe"
+            if (Test-Path $Fallback) { $SwiftExe = Get-Item $Fallback }
+          }
+          if (-not $SwiftExe) {
+            Write-Host "::error::swift.exe not found under $Toolchains; log tail: $(if (Test-Path $Log) { (Get-Content $Log -Tail 40) -join "`n" })"
             throw "Swift toolchain missing"
           }
-          Add-Content -Path $env:GITHUB_PATH -Value $SwiftBin
+          Write-Host "Found Swift toolchain: $($SwiftExe.FullName)"
+          Add-Content -Path $env:GITHUB_PATH -Value $SwiftExe.DirectoryName
       - name: Build and run integration example
         shell: pwsh
         run: |
