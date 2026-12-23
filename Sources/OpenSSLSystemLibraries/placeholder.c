@@ -1,1 +1,1 @@
-/* Empty translation unit: carries Windows linkerSettings for OpenSSL.lib. */
+/* Empty translation unit: carries Windows linkerSettings for libOpenSSL.lib. */
