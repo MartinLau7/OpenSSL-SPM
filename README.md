@@ -65,6 +65,8 @@ CI 构建成功后自动生成归档并发布到 GitHub Release：
 
 Apple 宿主把 URL 换成同 Release 下的 `OpenSSL.xcframework.zip` 即可；本仓库的 `Package.swift` 仍使用本地 `path` 以便离线开发与测试。归档使用固定时间戳生成，内容不变时 checksum 保持稳定；若静态库重新编译导致内容变化，Release 与 `checksums.txt` 会一起更新。
 
+> Apple 注意：上游 `OpenSSL.xcframework` 为动态 framework。直接以 `.binaryTarget(url:checksum:)` 引入时，SwiftPM 不会给可执行目标自动注入 `@loader_path` 运行时搜索路径；macOS 命令行示例需为目标添加 `linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path"])]`，或在 App target 中嵌入 framework。通过本仓库的 SwiftPM 包依赖（本地 `path`）则无需此设置。
+
 ## 目录结构
 
 ```
