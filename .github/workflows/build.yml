@@ -262,29 +262,33 @@ jobs:
             echo "::error::missing checksums in release-assets/checksums.txt"
             exit 1
           fi
+          # Mirror the upstream release tag (3.6.5000) as a formal release,
+          # adding the SE-0482 artifact bundle for Linux / Windows.
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [[ "$GITHUB_REF_NAME" == 3.6.5000* ]]; then
             TAG_NAME="$GITHUB_REF_NAME"
-            PRERELEASE="false"
-            MAKE_LATEST="true"
           else
-            TAG_NAME="prebuilt-${OPENSSL_VERSION}"
-            PRERELEASE="true"
-            MAKE_LATEST="false"
+            TAG_NAME="3.6.5000"
           fi
           {
             echo "tag_name=$TAG_NAME"
-            echo "prerelease=$PRERELEASE"
-            echo "make_latest=$MAKE_LATEST"
+            echo "prerelease=false"
+            echo "make_latest=true"
           } >> "$GITHUB_OUTPUT"
           python3 - release-notes.md "$GITHUB_REPOSITORY" "$TAG_NAME" "$BUNDLE_SUM" "$XCFRAMEWORK_SUM" <<'PY'
           import sys
           out, repo, tag, bundle_sum, xc_sum = sys.argv[1:]
           url = f"https://github.com/{repo}/releases/download/{tag}"
-          text = f"""## OpenSSL 3.6.5 prebuilt binaries
+          text = f"""OpenSSL {tag} (OpenSSL 3.6.5) for Apple, Linux and Windows.
 
-          Automatically built and published by GitHub Actions. Checksums are generated with `swift package compute-checksum` and attached as `checksums.txt`.
+          `OpenSSL.xcframework.zip` is identical to the upstream [krzyzanowskim/OpenSSL {tag}](https://github.com/krzyzanowskim/OpenSSL/releases/download/{tag}/OpenSSL.xcframework.zip) release asset; `OpenSSL.artifactbundle.zip` adds Linux (x86_64, aarch64) and Windows (x64, arm64, MSVC) support via SE-0482.
 
-          ### Linux / Windows (SE-0482 staticLibrary artifact bundle)
+          ### SwiftPM package dependency
+
+          ```swift
+          .package(url: "https://github.com/{repo}.git", from: "{tag}")
+          ```
+
+          ### Direct binary target (SE-0482 bundle for Linux / Windows)
 
           ```swift
           .binaryTarget(
@@ -294,7 +298,7 @@ jobs:
           )
           ```
 
-          ### Apple (XCFramework)
+          ### Direct binary target (Apple XCFramework, same checksum as upstream)
 
           ```swift
           .binaryTarget(
@@ -303,6 +307,8 @@ jobs:
               checksum: "{xc_sum}"
           )
           ```
+
+          All SHA256 checksums are also attached as `checksums.txt`.
           """
           with open(out, "w", encoding="utf-8") as f:
               f.write(text)
@@ -312,13 +318,29 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ steps.meta.outputs.tag_name }}
-          name: OpenSSL 3.6.5 (${{ steps.meta.outputs.tag_name }})
+          name: OpenSSL ${{ steps.meta.outputs.tag_name }}
           body_path: release-notes.md
-          prerelease: ${{ steps.meta.outputs.prerelease }}
-          make_latest: ${{ steps.meta.outputs.make_latest }}
+          prerelease: false
+          make_latest: true
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
             release-assets/OpenSSL.artifactbundle.zip
             release-assets/OpenSSL.xcframework.zip
             release-assets/checksums.txt
+      # One-time cleanup of the temporary prerelease published during initial setup.
+      - name: Remove legacy prebuilt prerelease
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          LEGACY_ID="$(curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/prebuilt-3.6.5" |
+            python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)"
+          if [ -n "${LEGACY_ID}" ]; then
+            curl -fsSL -X DELETE -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/${LEGACY_ID}"
+            git push origin --delete refs/tags/prebuilt-3.6.5 || true
+            echo "Removed legacy prebuilt-3.6.5 prerelease."
+          fi

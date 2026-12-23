@@ -46,24 +46,24 @@ CI 构建成功后自动生成归档并发布到 GitHub Release：
 
 | 资产 | 用途 |
 | --- | --- |
-| `OpenSSL.artifactbundle.zip` | Linux / Windows 的 SE-0482 静态库 bundle |
-| `OpenSSL.xcframework.zip` | Apple 平台的 XCFramework（保留 framework 符号链接） |
+| `OpenSSL.xcframework.zip` | Apple 平台的 XCFramework，与上游 `krzyzanowskim/OpenSSL` 3.6.5000 发布资产**逐字节一致** |
+| `OpenSSL.artifactbundle.zip` | Linux / Windows 的 SE-0482 静态库 bundle（新增） |
 | `checksums.txt` | 上述 zip 的 `swift package compute-checksum` 结果 |
 
-- 推送 `main` 或手动触发 `workflow_dispatch` 时，更新预发布 tag `prebuilt-3.6.5`，提供固定 URL 便于下游项目做依赖测试。
-- 推送 `3.6.5000*` tag 时，发布对应版本的正式 Release（并标记为 latest）。
+- 发布标签与上游对齐为正式 Release `3.6.5000`（latest，非 prerelease），既可直接用 `.package(url: ..., from: "3.6.5000")` 引入，也可直接引用 Release 资产。
+- 推送 `main` / 手动触发 `workflow_dispatch` / 推送 `3.6.5000*` tag 时，CI 自动更新该 Release 的资产与说明；`OpenSSL.xcframework.zip` 直接复用并校验上游原版（含 `_CodeSignature`，SHA256 `f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea`），不重新打包。
 
 下游项目可直接添加远程二进制目标（checksum 以对应 Release 的 `checksums.txt` 为准）：
 
 ```swift
 .binaryTarget(
     name: "OpenSSLCrossPlatform",
-    url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/prebuilt-3.6.5/OpenSSL.artifactbundle.zip",
+    url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5000/OpenSSL.artifactbundle.zip",
     checksum: "<从 checksums.txt 获取>"
 )
 ```
 
-Apple 宿主把 URL 换成同 Release 下的 `OpenSSL.xcframework.zip` 即可；本仓库的 `Package.swift` 仍使用本地 `path` 以便离线开发与测试。归档使用固定时间戳生成，内容不变时 checksum 保持稳定；若静态库重新编译导致内容变化，Release 与 `checksums.txt` 会一起更新。
+Apple 宿主把 URL 换成同 Release 下的 `OpenSSL.xcframework.zip`（checksum 与上游相同）即可；本仓库的 `Package.swift` 仍使用本地 `path` 以便离线开发与测试。artifact bundle 归档使用固定时间戳生成，内容不变时 checksum 保持稳定；若静态库重新编译导致内容变化，Release 与 `checksums.txt` 会一起更新。
 
 > Apple 注意：上游 `OpenSSL.xcframework` 为动态 framework。直接以 `.binaryTarget(url:checksum:)` 引入时，SwiftPM 不会给可执行目标自动注入 `@loader_path` 运行时搜索路径；macOS 命令行示例需为目标添加 `linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path"])]`，或在 App target 中嵌入 framework。通过本仓库的 SwiftPM 包依赖（本地 `path`）则无需此设置。
 
@@ -80,7 +80,7 @@ scripts/build-linux.sh               Linux x86_64 / aarch64 静态库构建与�
 scripts/build-windows.ps1            Windows x64 / arm64 (MSVC) 静态库构建与合并
 scripts/merge_configuration.py       合并各平台 configuration.h（条件编译保护）
 scripts/package-artifactbundle.sh    由 Configure 生成的头文件与已暂存静态库打包 artifact bundle 与 zip
-scripts/package-release-assets.sh    生成 XCFramework zip 与 checksums.txt 发布资产
+scripts/package-release-assets.sh    校验并复用上游 XCFramework zip，生成 checksums.txt
 scripts/verify-artifactbundle.py     校验四个变体的 ELF / COFF 目标架构
 .github/workflows/build.yml          CI：构建四大平台静态库、校验、回写 bundle 并自动发布 Release
 ```

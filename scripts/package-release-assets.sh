@@ -1,75 +1,85 @@
 #!/usr/bin/env bash
-# Create deterministic GitHub Release archives and a SwiftPM checksum manifest:
-#   - Artifacts/OpenSSL.artifactbundle.zip  (Linux / Windows, SE-0482 staticLibrary)
-#   - Artifacts/OpenSSL.xcframework.zip     (Apple, upstream XCFramework)
+# Prepare GitHub Release assets matching upstream layout plus cross-platform support:
+#   - Artifacts/OpenSSL.xcframework.zip     (Apple, verbatim upstream 3.6.5000 release asset)
+#   - Artifacts/OpenSSL.artifactbundle.zip  (Linux / Windows, SE-0482 staticLibrary; produced by
+#                                            scripts/package-artifactbundle.sh --zip)
 #   - Artifacts/checksums.txt               (swift package compute-checksum output)
-# Run scripts/package-artifactbundle.sh --zip first.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARTIFACTS_DIR="${ROOT_DIR}/Artifacts"
 BUNDLE_ZIP="${ARTIFACTS_DIR}/OpenSSL.artifactbundle.zip"
-XCFRAMEWORK_DIR="${ROOT_DIR}/Frameworks/OpenSSL.xcframework"
 XCFRAMEWORK_ZIP="${ARTIFACTS_DIR}/OpenSSL.xcframework.zip"
 CHECKSUMS="${ARTIFACTS_DIR}/checksums.txt"
+
+UPSTREAM_URL="${UPSTREAM_XCFRAMEWORK_URL:-https://github.com/krzyzanowskim/OpenSSL/releases/download/3.6.5000/OpenSSL.xcframework.zip}"
+UPSTREAM_SHA256="${UPSTREAM_XCFRAMEWORK_SHA256:-f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea}"
 
 if [ ! -f "${BUNDLE_ZIP}" ]; then
   echo "error: ${BUNDLE_ZIP} not found; run scripts/package-artifactbundle.sh --zip first" >&2
   exit 1
 fi
-if [ ! -d "${XCFRAMEWORK_DIR}" ]; then
-  echo "error: ${XCFRAMEWORK_DIR} not found" >&2
-  exit 1
+
+sha256_of() {
+  python3 - "$1" <<'PY'
+import hashlib, sys
+with open(sys.argv[1], "rb") as f:
+    print(hashlib.sha256(f.read()).hexdigest())
+PY
+}
+
+# Reuse a verified local copy (e.g. Frameworks/OpenSSL.xcframework.zip) when
+# available; otherwise fetch the exact upstream release asset. Never repack the
+# XCFramework: doing so would drop _CodeSignature and change the upstream checksum.
+if [ ! -f "${XCFRAMEWORK_ZIP}" ] || [ "$(sha256_of "${XCFRAMEWORK_ZIP}")" != "${UPSTREAM_SHA256}" ]; then
+  CACHED="${ROOT_DIR}/Frameworks/OpenSSL.xcframework.zip"
+  if [ -f "${CACHED}" ] && [ "$(sha256_of "${CACHED}")" = "${UPSTREAM_SHA256}" ]; then
+    echo "Using verified cached upstream asset: ${CACHED}"
+    cp "${CACHED}" "${XCFRAMEWORK_ZIP}"
+  else
+    echo "Downloading upstream XCFramework archive: ${UPSTREAM_URL}"
+    DOWNLOADED=0
+    for attempt in 1 2 3; do
+      if python3 - "${UPSTREAM_URL}" "${XCFRAMEWORK_ZIP}" <<'PY'
+import os, shutil, sys, urllib.request
+url, out = sys.argv[1:]
+req = urllib.request.Request(url, headers={"User-Agent": "OpenSSL-SPM-release-assets"})
+with urllib.request.urlopen(req, timeout=300) as r, open(out + ".tmp", "wb") as f:
+    shutil.copyfileobj(r, f)
+os.replace(out + ".tmp", out)
+PY
+      then
+        DOWNLOADED=1
+        break
+      fi
+      echo "Download attempt ${attempt} failed; retrying..." >&2
+      rm -f "${XCFRAMEWORK_ZIP}.tmp"
+    done
+    if [ "${DOWNLOADED}" -ne 1 ]; then
+      echo "error: failed to download ${UPSTREAM_URL}" >&2
+      exit 1
+    fi
+  fi
 fi
 
-# Fixed entry timestamps/modes and sorted paths make the archive checksum
-# reproducible for identical inputs. Symlinks in the XCFramework are preserved
-# as Unix symlink entries so framework layout survives extraction.
-python3 - "${ROOT_DIR}" "${XCFRAMEWORK_DIR}" "${XCFRAMEWORK_ZIP}" <<'PY'
-import os, pathlib, sys, zipfile
-
-root = pathlib.Path(sys.argv[1]).resolve()
-framework = pathlib.Path(sys.argv[2]).resolve()
-out = pathlib.Path(sys.argv[3])
-
-entries = []
-for dirpath, dirnames, filenames in os.walk(framework, followlinks=False):
-    keep_dirs = []
-    for name in dirnames:
-        path = pathlib.Path(dirpath) / name
-        if path.is_symlink():
-            entries.append(path)
-        else:
-            keep_dirs.append(name)
-    dirnames[:] = keep_dirs
-    for name in filenames:
-        entries.append(pathlib.Path(dirpath) / name)
-
-with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-    for path in sorted(entries):
-        info = zipfile.ZipInfo(path.relative_to(root).as_posix(), (1980, 1, 1, 0, 0, 0))
-        info.create_system = 3
-        if path.is_symlink():
-            info.compress_type = zipfile.ZIP_STORED
-            info.external_attr = 0o120777 << 16
-            zf.writestr(info, os.readlink(path).encode("utf-8"))
-        else:
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o100644 << 16
-            zf.writestr(info, path.read_bytes())
-PY
+ACTUAL_SHA256="$(sha256_of "${XCFRAMEWORK_ZIP}")"
+if [ "${ACTUAL_SHA256}" != "${UPSTREAM_SHA256}" ]; then
+  echo "error: upstream XCFramework checksum mismatch (expected ${UPSTREAM_SHA256}, got ${ACTUAL_SHA256})" >&2
+  exit 1
+fi
 
 BUNDLE_CHECKSUM="$(swift package --package-path "${ROOT_DIR}" compute-checksum "${BUNDLE_ZIP}" | tail -n 1 | tr -d '\r')"
 XCFRAMEWORK_CHECKSUM="$(swift package --package-path "${ROOT_DIR}" compute-checksum "${XCFRAMEWORK_ZIP}" | tail -n 1 | tr -d '\r')"
 
 cat > "${CHECKSUMS}" <<EOF
-# SwiftPM .binaryTarget(url:checksum:) SHA256 checksums for OpenSSL 3.6.5
+# SwiftPM .binaryTarget(url:checksum:) SHA256 checksums for OpenSSL 3.6.5000 (OpenSSL 3.6.5)
+# OpenSSL.xcframework.zip is identical to krzyzanowskim/OpenSSL 3.6.5000 release asset.
 # Generated by scripts/package-release-assets.sh
 OpenSSL.artifactbundle.zip  ${BUNDLE_CHECKSUM}
 OpenSSL.xcframework.zip     ${XCFRAMEWORK_CHECKSUM}
 EOF
 
 echo "Release assets ready:"
+echo "  ${XCFRAMEWORK_ZIP} (${XCFRAMEWORK_CHECKSUM}, identical to upstream)"
 echo "  ${BUNDLE_ZIP} (${BUNDLE_CHECKSUM})"
-echo "  ${XCFRAMEWORK_ZIP} (${XCFRAMEWORK_CHECKSUM})"
 echo "  ${CHECKSUMS}"
