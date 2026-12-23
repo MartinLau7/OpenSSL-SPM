@@ -6,7 +6,7 @@ on:
     branches:
       - main
     tags:
-      - "3.6.5000*"
+      - "3.6.500*"
 
 permissions:
   contents: write
